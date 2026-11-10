@@ -70,7 +70,7 @@ The whole app builds to **one self-contained HTML file** (`▶ Open DualDraft.ht
 downloadable from the site). Keep it on your desktop or a USB drive and open it by
 double-clicking. It is keyless like the hosted site — translation requests relay
 through the hosted proxy (DeepL can't be called from a browser directly), so
-translating needs internet, but there is nothing to configure. Skeleton mode works
+translating needs internet (unless you pick the Local engine, below), but there is nothing to configure. Skeleton mode works
 fully offline.
 
 The downloaded copy also does something the hosted site doesn't: **multi-file
@@ -94,7 +94,7 @@ returned to the UI; limited floor use is disclosed, while widespread use fails
 closed instead of quietly lowering every translation. If Workers AI fails
 entirely, the proxy can hop to Groq when a `GROQ_API_KEY` secret is set.
 
-The app also has a **Local** engine option. It sends requests only to a loopback
+The downloaded copy, and the app when served on `localhost`, also has a **Local** engine option (the hosted site does not show it). It sends requests only to a loopback
 engine at `127.0.0.1:8787` backed by Ollama (`npm run engine:setup`, then
 `npm run engine:local`; see [engine/README.md](engine/README.md)). Local mode
 never falls back to the cloud.
