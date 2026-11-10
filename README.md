@@ -37,7 +37,7 @@ The format is the product; the machine translation is just the starting point.
 
 1. **[Open the app](https://dualdraft.pages.dev/app/)** and drop a `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md` (or click to browse).
 2. Check the detected language pair — override source/target in the file strip if needed.
-3. **Preview 3** translates the first three substantive paragraphs so you can sanity-check before committing.
+3. **Preview sample** translates the first three substantive paragraphs so you can sanity-check before committing.
 4. Edit the document name if needed, then **Translate & generate**. The language
    direction is added automatically, for example `brief.kr-ru.docx`. Review in Word.
 
@@ -88,12 +88,16 @@ back to Cloudflare AI and the app shows a small "fallback engine used" notice.
 The browser only ever talks to this proxy; documents are relayed, never stored
 or logged.
 
-The public route uses Llama 3.1 8B Fast first (low latency), Gemma 4 as an independent
-secondary, and a guarded m2m100 emergency floor. Route totals are returned to
-the UI; limited floor use is disclosed, while widespread use fails closed
-instead of quietly lowering every translation. DualDraft has no active Ollama
-or local-model runtime—the only remaining Ollama reference deletes obsolete
-browser settings from older builds.
+The public route uses Llama 3.1 8B Instruct FP8 first (low latency), Gemma 4 as an
+independent secondary, and a guarded m2m100 emergency floor. Route totals are
+returned to the UI; limited floor use is disclosed, while widespread use fails
+closed instead of quietly lowering every translation. If Workers AI fails
+entirely, the proxy can hop to Groq when a `GROQ_API_KEY` secret is set.
+
+The app also has a **Local** engine option. It sends requests only to a loopback
+engine at `127.0.0.1:8787` backed by Ollama (`npm run engine:setup`, then
+`npm run engine:local`; see [engine/README.md](engine/README.md)). Local mode
+never falls back to the cloud.
 
 ## Architecture
 
@@ -102,7 +106,7 @@ Hosted app (/app)                     Downloaded single-file HTML (file://)
       │ POST /api/translate                 │ POST https://dualdraft.pages.dev/api/translate
       ▼                                     ▼
   functions/api/translate.ts   (Cloudflare Pages Function)
-      ├─ public: Cloudflare AI (keyless)
+      ├─ public: Cloudflare AI (keyless) → optional Groq hop if Workers AI fails
       └─ owner-unlocked: DeepL API → Cloudflare AI fallback, reported as { fallback: { reason } }
 ```
 
@@ -116,7 +120,7 @@ Hosted app (/app)                     Downloaded single-file HTML (file://)
 | `src/bilingual.ts` | Two-column `.docx` generator (the format core; loaded on demand) |
 | `src/pdf.ts` | PDF → blocks: paragraph reconstruction + table detection |
 | `src/storage.ts` | `dualdraft.*` persistence + legacy key migration |
-| `functions/api/translate.ts` | Cloudflare AI + owner-unlocked DeepL path + CORS + caps |
+| `functions/api/translate.ts` | Cloudflare AI + optional Groq hop + owner-unlocked DeepL path + CORS + caps |
 
 ## Self-hosting
 
@@ -127,9 +131,15 @@ npm install
 npm run build:site                       # landing at /, app at /app, download artifact refreshed
 wrangler pages secret put DEEPL_API_KEY  # your DeepL key (Free plan works; key ends in :fx)
 wrangler pages secret put DEEPL_UNLOCK   # owner passphrase for /app/#unlock=<passphrase>
+wrangler pages secret put GROQ_API_KEY   # optional: hop used only when Workers AI fails
 wrangler kv namespace create RATE_LIMIT  # replace wrangler.toml id if self-hosting elsewhere
-npm run deploy                           # wrangler pages deploy → dualdraft.pages.dev
+wrangler pages deploy dist --project-name <your-project>
 ```
+
+`npm run deploy` is the hosted site's own deploy: it runs `build:site:full`,
+which first pulls the private rules overlay (see License below) and needs a
+`CODEBERG_TOKEN` with access to it. A self-hosted build from this tree uses the
+public stubs.
 
 After deploy, visit `/app/#unlock=<passphrase>` once in the browser that should
 use DeepL. Public browsers stay on Cloudflare AI.
@@ -157,7 +167,7 @@ npm run dev:api      # terminal A — the proxy at :8788 (reads .dev.vars)
 npm run dev          # terminal B — the app at :5173 (proxies /api → :8788)
 npm run check        # svelte-check + tsc (app, node, functions)
 npm run build        # single-file build → .build/▶ Open DualDraft.html (gitignored)
-npm run ship:html    # build, then copy it to the tracked ▶ Open DualDraft.html
+npm run ship:html    # build, then copy it to ./▶ Open DualDraft.html (gitignored)
 ```
 
 Copy `.dev.vars.example` to `.dev.vars` and add your DeepL key for local
@@ -171,7 +181,7 @@ KV rate-limit counters — never document text.
 
 ## Privacy
 
-- DualDraft does **not store or log** document text. Paragraphs are relayed in flight to Cloudflare Workers AI (and DeepL only on the owner-unlock path).
+- DualDraft does **not store or log** document text. Paragraphs are relayed in flight to Cloudflare Workers AI (DeepL only on the owner-unlock path; Groq only when Workers AI fails and a key is set). Local mode sends nothing off the machine.
 - No telemetry, no analytics, no accounts; the user needs no key.
 - The owner's DeepL key lives only as an encrypted Cloudflare secret, never in the page.
 - Skeleton mode runs entirely in the browser — zero network calls.
@@ -182,10 +192,13 @@ Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and
 [NOTICE](NOTICE). © 2026 russkysong.
 
 The drafting rule pack and product document format used by the hosted app are
-not included in this repository. They are overlaid from a private rules repo
-at build time (`scripts/pull-rules.sh`, `npm run build:site:full`). The
-downloadable single-file HTML is produced by a full (overlay) build and ships
-from the hosted site, not from this tree.
+a private overlay. This repository ships stub versions of those files on the
+same paths (for example `functions/lib/mt-rules.ts`, `src/bilingual.ts`,
+`src/markers.ts`, `FORMAT.md`, `shared/format-spec.md`), so a build from this
+tree works but produces the generic format. The hosted build overlays the real
+files from a private rules repo at build time (`scripts/pull-rules.sh`,
+`npm run build:site:full`). The downloadable single-file HTML is produced by a
+full (overlay) build and ships from the hosted site, not from this tree.
 
 `src/term-compliance.ts` and its test are ported from TransLens under the
 Apache License, Version 2.0; the licence text is in
