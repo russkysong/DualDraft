@@ -4,6 +4,7 @@ set -euo pipefail
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT"
 LOG="$ROOT/stages/03-verify/output/automated-test-run.md"
+mkdir -p "$(dirname "$LOG")"
 TS="$(date -u +"%Y-%m-%d %H:%M UTC")"
 FAIL=0
 
