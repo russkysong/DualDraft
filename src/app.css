@@ -1,0 +1,160 @@
+/* Light, warm, editorial — monochrome on paper tones, matching the landing
+   page. No color accent: emphasis is carried by near-black "ink". We keep a
+   stable look regardless of OS theme (no prefers-color-scheme override). */
+:root {
+  --bg: #f3f1ea;
+  --bg-alt: #ffffff;
+  --bg-elevated: #ebe9e0;
+
+  --text: #15140f;
+  --text-muted: #6f6c62;
+  /* Same hex as muted: faint-on-cream was ~2.6:1 at micro size (AA needs 4.5:1). */
+  --text-faint: #6f6c62;
+
+  --border: #dcd9cf;
+  --border-strong: #c9c5b8;
+
+  /* Monochrome "accent" = ink. Primary buttons, the progress ring, the dot,
+     and focus rings render in near-black on cream — same language as the
+     landing's black-on-paper buttons. */
+  --accent: #15140f;
+  --accent-hover: #000000;
+  --accent-soft: rgba(21, 20, 15, 0.06);
+
+  --error: #b3261e;
+  --error-soft: rgba(179, 38, 30, 0.08);
+
+  /* ---- redesign tokens (additive; nothing above is renamed) ---- */
+  /* The one restrained accent: a muted "drafting-ink" blue, used only on the
+     primary action, the live progress ring/bar, the direction chip, and the
+     newest live row. Cool-on-warm is deliberate, and kept distinct from
+     --error so a working state and an error state never read the same. */
+  --ink-accent: #34506b;
+  --ink-accent-hover: #294056;
+  --ink-accent-wash: rgba(52, 80, 107, 0.08);
+  --ink-accent-soft: rgba(52, 80, 107, 0.14);
+
+  /* Faint ruled "manuscript paper" line behind the hero drop zone. */
+  --rule: rgba(21, 20, 15, 0.05);
+
+  /* Spacing scale (4px base). */
+  --sp-1: 0.25rem;
+  --sp-2: 0.5rem;
+  --sp-3: 0.75rem;
+  --sp-4: 1rem;
+  --sp-5: 1.5rem;
+  --sp-6: 2rem;
+  --sp-7: 3rem;
+  --sp-8: 4rem;
+  --sp-9: 6rem;
+
+  /* Type scale (system serif, pushed to display sizes). */
+  --fs-hero: clamp(1.9rem, 4.5vw, 2.4rem);
+  --fs-display: 1.7rem;
+  --fs-h1: 1.45rem;
+  --fs-h2: 1.15rem;
+  --fs-body: 0.95rem;
+  --fs-sm: 0.875rem;
+  --fs-micro: 0.75rem;
+
+  /* Warm-tinted elevation — ink hue warmed toward the paper, never pure black. */
+  --shadow-1: 0 1px 2px rgba(40, 36, 24, 0.05);
+  --shadow-2:
+    0 2px 8px -2px rgba(40, 36, 24, 0.08), 0 1px 2px rgba(40, 36, 24, 0.05);
+  --shadow-3:
+    0 1px 2px rgba(40, 36, 24, 0.06), 0 18px 44px -26px rgba(40, 36, 24, 0.22);
+
+  /* Radius scale. */
+  --r-sm: 4px;
+  --r-md: 8px;
+  --r-lg: 12px;
+  --r-pill: 999px;
+
+  /* Motion. */
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+  --dur-fast: 0.12s;
+  --dur-mid: 0.22s;
+  --dur-slow: 0.6s;
+
+  /* Focus ring (ink for maximum contrast on cream). */
+  --focus-ring: 2px solid var(--accent);
+  --focus-offset: 2px;
+
+  /* Layout. */
+  --content-max: 880px;
+  --control-height: 44px;
+
+  --sans:
+    system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+  --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', Times, serif;
+  --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+  font: 15px/1.55 var(--sans);
+  color-scheme: light;
+  color: var(--text);
+  background: var(--bg);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+}
+
+::selection {
+  background: var(--accent-soft);
+}
+
+/* Focus ring: near-black ink, not browser-default blue. Tokenized so the
+   component-scoped rings stay identical. */
+:focus-visible {
+  outline: var(--focus-ring);
+  outline-offset: var(--focus-offset);
+  border-radius: 2px;
+}
+
+/* Per-language text rendering for preview/live cells. Global (not component-
+   scoped) because the class is computed at runtime (`lang-{pair.source}`)
+   and Svelte's static CSS pruning can't see dynamic class strings. The
+   stacks mirror the fonts the bilingual .docx uses, so on-screen text
+   previews the document the user will actually get. */
+.lang-en {
+  font-family: var(--serif);
+}
+.lang-ru {
+  font-family: var(--serif);
+}
+.lang-kr {
+  font-family: 'Batang', 'AppleMyungjo', 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', serif;
+}
+.lang-jp {
+  font-family: 'MS Mincho', 'Hiragino Mincho ProN', 'Yu Mincho', 'Noto Serif JP', serif;
+}
+
+/* Respect reduced-motion: kill the spinner pulse, tip fade, row entry, and the
+   ring/bar transitions for users who ask for less motion. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.001ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Shared browser surfaces and sizing keep every workflow step consistent. */
+*, *::before, *::after { box-sizing: border-box; }
+button, input, select, textarea, summary { -webkit-tap-highlight-color: transparent; }
+input, textarea { caret-color: var(--ink-accent); }
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: 1; }
+input[type='checkbox'] { accent-color: var(--ink-accent); }
+summary { min-height: var(--control-height); }
+summary:hover { color: var(--ink-accent); }
+a { text-underline-offset: 3px; }
+@media (pointer: coarse) {
+  button, select, input:not([type='checkbox']):not([type='file']) { min-height: 44px; }
+}

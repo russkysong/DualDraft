@@ -1,0 +1,192 @@
+# DualDraft
+
+> Drop a `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md`, get a **two-column bilingual `.docx` draft** back —
+> source on the left, translation on the right, paired row-by-row for review in Word.
+> **Korean · English · Russian · Japanese, any direction. No API key, no account, no install.**
+
+![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
+![Languages](https://img.shields.io/badge/languages-ko%20%C2%B7%20en%20%C2%B7%20ru%20%C2%B7%20ja-brightgreen)
+![Engine](https://img.shields.io/badge/engine-Cloudflare%20AI-blue)
+![Keyless](https://img.shields.io/badge/visitors-no%20key%20needed-brightgreen)
+
+**Live:** [dualdraft.pages.dev](https://dualdraft.pages.dev/app/) · **Codeberg:** [russkysong/dualdraft](https://codeberg.org/russkysong/dualdraft)
+
+**[Open DualDraft](https://dualdraft.pages.dev/app/)** — drop a document and translate. Nothing to set up.
+
+**AI agent or coding agents?** See [docs/choose-your-path.md](docs/choose-your-path.md) — app, AI agent kit, or developer workspace.
+
+---
+
+## What is this tool
+
+DualDraft is a tool for **working human translators**. Its job is to produce a
+reviewable first draft quickly and literally, in the exact deliverable shape the
+work requires: a two-column bilingual `.docx` (source on the left, translation
+on the right, nested grids for tables). The human post-edits in Word.
+The format is the product; the machine translation is just the starting point.
+
+| Property | Value |
+|---|---|
+| **Input** | `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md` |
+| **Output** | Two-column bilingual `.docx`, named like `brief.kr-ru.docx` |
+| **Languages** | Korean, English, Russian, Japanese — any of the 12 directions, source auto-detected |
+| **Engine** | Built-in: Cloudflare AI for public users; optional owner-unlocked DeepL path with automatic Cloudflare AI fallback |
+| **Setup** | None — no key, no account, no install. Both the hosted site and the downloadable file are keyless to the user |
+
+## How to use it
+
+1. **[Open the app](https://dualdraft.pages.dev/app/)** and drop a `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md` (or click to browse).
+2. Check the detected language pair — override source/target in the file strip if needed.
+3. **Preview 3** translates the first three substantive paragraphs so you can sanity-check before committing.
+4. Edit the document name if needed, then **Translate & generate**. The language
+   direction is added automatically, for example `brief.kr-ru.docx`. Review in Word.
+
+**Skeleton mode** needs no engine at all: it generates the two-column layout with
+an empty translation column — a formatting template for manual work. Works offline.
+
+### What survives translation
+
+- **Outline markers** (`가.` `나.` · `제1조` · `第1条` · `①` · `(a)` · `а)` · `§2`)
+  are positional labels, not words. They are stripped before the engine sees them
+  and re-attached verbatim, so the columns track 1:1 across languages.
+- **PDF paragraphs** are reconstructed from wrapped lines (gap analysis, marker
+  recognition, sentence terminators) so the engine translates whole paragraphs.
+- **DOCX/HWPX paragraphs and native tables** are extracted into the same bilingual
+  DOCX output shape.
+- **Tables** from PDF positional data and native DOCX/HWPX XML are rendered as real
+  grids on both sides of the output, translated cell-by-cell. Page-spanning PDF
+  tables are stitched.
+
+### Bad fits
+
+- Scanned/image-only PDFs → run OCR first, then feed the text-based file in.
+- Final, no-review translation → this is a drafting aid for translators.
+- Output formats other than two-column `.docx` → deliberately out of scope.
+- Highly stylistic text (poetry, marketing) → literal drafts won't serve you.
+
+## Download version
+
+The whole app builds to **one self-contained HTML file** (`▶ Open DualDraft.html`,
+downloadable from the site). Keep it on your desktop or a USB drive and open it by
+double-clicking. It is keyless like the hosted site — translation requests relay
+through the hosted proxy (DeepL can't be called from a browser directly), so
+translating needs internet, but there is nothing to configure. Skeleton mode works
+fully offline.
+
+The downloaded copy also does something the hosted site doesn't: **multi-file
+lanes** — drop several documents at once and each translates in its own lane,
+two at a time, with per-file progress, pause, and retry. The footer shows the
+copy's build date so you know how old it is.
+
+## About the engine
+
+DeepL can't be called from a browser (no CORS), so the optional DeepL path is
+owner-unlocked through a tiny **Cloudflare Pages Function**
+(`functions/api/translate.ts`). Public users use the built-in Cloudflare AI
+engine. If the owner's unlocked DeepL path hits quota or fails, the proxy falls
+back to Cloudflare AI and the app shows a small "fallback engine used" notice.
+The browser only ever talks to this proxy; documents are relayed, never stored
+or logged.
+
+The public route uses Llama 3.1 8B Fast first (low latency), Gemma 4 as an independent
+secondary, and a guarded m2m100 emergency floor. Route totals are returned to
+the UI; limited floor use is disclosed, while widespread use fails closed
+instead of quietly lowering every translation. DualDraft has no active Ollama
+or local-model runtime—the only remaining Ollama reference deletes obsolete
+browser settings from older builds.
+
+## Architecture
+
+```
+Hosted app (/app)                     Downloaded single-file HTML (file://)
+      │ POST /api/translate                 │ POST https://dualdraft.pages.dev/api/translate
+      ▼                                     ▼
+  functions/api/translate.ts   (Cloudflare Pages Function)
+      ├─ public: Cloudflare AI (keyless)
+      └─ owner-unlocked: DeepL API → Cloudflare AI fallback, reported as { fallback: { reason } }
+```
+
+| File | Role |
+|---|---|
+| `src/App.svelte` | UI shell: drop zone, language pair picker, live progress canvas, fallback notice, download |
+| `src/engine.ts` | Client engine: batching, marker strip/re-attach, progress + fallback reporting |
+| `src/document-extract.ts` | Lightweight DOCX/HWPX block extraction + shared source-block type |
+| `src/langs.ts` | The four languages: labels, DOCX typography, script detection |
+| `src/markers.ts` | Outline-marker recognition for all four languages |
+| `src/bilingual.ts` | Two-column `.docx` generator (the format core; loaded on demand) |
+| `src/pdf.ts` | PDF → blocks: paragraph reconstruction + table detection |
+| `src/storage.ts` | `dualdraft.*` persistence + legacy key migration |
+| `functions/api/translate.ts` | Cloudflare AI + owner-unlocked DeepL path + CORS + caps |
+
+## Self-hosting
+
+The site is a Cloudflare Pages project (free tier covers everything).
+
+```bash
+npm install
+npm run build:site                       # landing at /, app at /app, download artifact refreshed
+wrangler pages secret put DEEPL_API_KEY  # your DeepL key (Free plan works; key ends in :fx)
+wrangler pages secret put DEEPL_UNLOCK   # owner passphrase for /app/#unlock=<passphrase>
+wrangler kv namespace create RATE_LIMIT  # replace wrangler.toml id if self-hosting elsewhere
+npm run deploy                           # wrangler pages deploy → dualdraft.pages.dev
+```
+
+After deploy, visit `/app/#unlock=<passphrase>` once in the browser that should
+use DeepL. Public browsers stay on Cloudflare AI.
+
+The proxy enforces per-request caps and a KV-backed request throttle. It stores
+only short-lived request counters, never document text. Cloudflare Pages does
+not accept Workers `ratelimits` in `wrangler.toml`; for an additional zone-level
+guard, add a Cloudflare WAF/rate limiting rule outside this repo. That requires
+a custom domain on your own Cloudflare zone (WAF rules can't be attached to
+`*.pages.dev`). The rule, in the dashboard under Security → WAF → Rate limiting
+rules (one rule is included on the free plan):
+
+- **If incoming requests match:** `(http.request.uri.path eq "/api/translate" and http.request.method eq "POST")`
+- **Rate:** 30 requests per 1 minute, counted by IP
+- **Action:** Block for 1 minute
+
+The git source stays on Codeberg (`codeberg.org/russkysong/dualdraft`); only
+hosting is on Cloudflare Pages, deployed by `wrangler` from the local checkout.
+
+## Development
+
+```bash
+npm install
+npm run dev:api      # terminal A — the proxy at :8788 (reads .dev.vars)
+npm run dev          # terminal B — the app at :5173 (proxies /api → :8788)
+npm run check        # svelte-check + tsc (app, node, functions)
+npm run build        # single-file build → .build/▶ Open DualDraft.html (gitignored)
+npm run ship:html    # build, then copy it to the tracked ▶ Open DualDraft.html
+```
+
+Copy `.dev.vars.example` to `.dev.vars` and add your DeepL key for local
+end-to-end testing; leave it empty to exercise the fallback path. Then run
+`chmod 600 .dev.vars` so other OS users cannot read the key. Prefer an unlock
+passphrase of at least 12 characters (`DEEPL_UNLOCK` / `#unlock=`).
+
+Production: rotate DeepL via `wrangler pages secret put DEEPL_API_KEY` if this
+working tree was ever synced or shared broadly. The proxy stores only short-lived
+KV rate-limit counters — never document text.
+
+## Privacy
+
+- DualDraft does **not store or log** document text. Paragraphs are relayed in flight to Cloudflare Workers AI (and DeepL only on the owner-unlock path).
+- No telemetry, no analytics, no accounts; the user needs no key.
+- The owner's DeepL key lives only as an encrypted Cloudflare secret, never in the page.
+- Skeleton mode runs entirely in the browser — zero network calls.
+
+## License
+
+Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and
+[NOTICE](NOTICE). © 2026 russkysong.
+
+The drafting rule pack and product document format used by the hosted app are
+not included in this repository. They are overlaid from a private rules repo
+at build time (`scripts/pull-rules.sh`, `npm run build:site:full`). The
+downloadable single-file HTML is produced by a full (overlay) build and ships
+from the hosted site, not from this tree.
+
+`src/term-compliance.ts` and its test are ported from TransLens under the
+Apache License, Version 2.0; the licence text is in
+[LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).

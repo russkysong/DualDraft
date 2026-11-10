@@ -1,0 +1,23 @@
+# DualDraft — product-led AI discovery (allow citation bots; block training crawlers)
+User-agent: *
+Allow: /
+
+User-agent: Google-Extended
+Disallow: /
+
+User-agent: CCBot
+Disallow: /
+
+User-agent: GPTBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: anthropic-ai
+Allow: /
+
+Sitemap: https://dualdraft.pages.dev/sitemap.xml

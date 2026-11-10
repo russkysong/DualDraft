@@ -1,0 +1,32 @@
+# Cloudflare Pages configuration.
+#
+# `wrangler pages deploy` reads this file: it uploads `dist/` as static
+# assets and bundles the `functions/` directory as Pages Functions.
+#
+# Secrets (set once each; never committed):
+#   wrangler pages secret put DEEPL_API_KEY --project-name=dualdraft
+#   wrangler pages secret put DEEPL_UNLOCK  --project-name=dualdraft
+#
+# DEEPL_API_KEY  — your DeepL key (Free plan works; key ends in ":fx").
+# DEEPL_UNLOCK   — a passphrase you choose. DeepL is used ONLY for requests
+#                  carrying this token (your own unlocked browser); the public
+#                  translates with the free Cloudflare AI engine, so your DeepL quota
+#                  is never spent by visitors. Unlock your browser once by
+#                  visiting:  https://dualdraft.pages.dev/app/#unlock=<passphrase>
+#
+# Local dev reads both from `.dev.vars` (gitignored).
+name = "dualdraft"
+pages_build_output_dir = "dist"
+compatibility_date = "2026-05-01"
+
+# Cloudflare Workers AI — the public translation engine. Runs inside Cloudflare, so
+# it stays in the same deployment boundary as the proxy fallback.
+# Free on the existing account's daily neuron allocation; no extra setup.
+[ai]
+binding = "AI"
+
+# KV-backed request throttle for POST /api/translate. This does not store
+# document text, only short-lived per-window counters by public IP / owner.
+[[kv_namespaces]]
+binding = "RATE_LIMIT"
+id = "6e885e74849a4e53a1816ff3e10da350"

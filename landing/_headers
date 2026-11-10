@@ -1,0 +1,14 @@
+/*
+  Strict-Transport-Security: max-age=31536000; includeSubDomains
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  X-Frame-Options: SAMEORIGIN
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
+  Content-Security-Policy: default-src 'self'; base-uri 'self'; form-action 'self'; object-src 'none'; script-src 'self' 'wasm-unsafe-eval' https://static.cloudflareinsights.com; style-src 'self' 'unsafe-inline'; font-src 'self' data:; img-src 'self' data: blob:; connect-src 'self' https://cloudflareinsights.com https://*.cloudflareinsights.com; worker-src 'self' blob:; frame-src 'none'
+
+/skill.md
+  Content-Type: text/plain; charset=utf-8
+
+/app/DualDraft.html
+  Content-Disposition: attachment; filename="Open DualDraft.html"
+  Content-Type: text/html; charset=utf-8

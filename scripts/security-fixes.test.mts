@@ -1,0 +1,263 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { onRequestPost, timingSafeEqual } from '../functions/api/translate.ts'
+import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../src/document-extract.ts'
+import {
+  MAX_IMPORT_FILES,
+  validateImportFile,
+  validateImportFileCount,
+} from '../src/file-meta.ts'
+import {
+  assertExtractParagraphBudget,
+  assertHwpxSectionBudget,
+  assertImportXmlBudget,
+  assertZipBudget,
+  MAX_EXTRACT_PARAGRAPHS,
+  MAX_HWPX_SECTIONS,
+  MAX_IMPORT_XML_CHARS,
+  MAX_ZIP_ENTRIES,
+  MAX_ZIP_UNCOMPRESSED_BYTES,
+} from '../src/import-limits.ts'
+import { assertPdfWorkBudget } from '../src/pdf-limits.ts'
+import { captureUnlockFromUrl, loadUnlock } from '../src/storage.ts'
+import { setSizeEntitlement } from '../src/size-tiers.ts'
+
+function deferred<T>() {
+  let resolve!: (value: T) => void
+  const promise = new Promise<T>((r) => {
+    resolve = r
+  })
+  return { promise, resolve }
+}
+
+function translateRequest() {
+  return new Request('https://dualdraft.test/api/translate', {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'cf-connecting-ip': '203.0.113.10',
+    },
+    body: JSON.stringify({ texts: ['hello'], source: 'en', target: 'kr' }),
+  })
+}
+
+function aiEnv(kv: unknown) {
+  return {
+    RATE_LIMIT: kv,
+    AI: {
+      async run() {
+        return { choices: [{ message: { content: 'ok' } }] }
+      },
+    },
+  }
+}
+
+test('KV limiter reserves same-window requests before provider calls', async () => {
+  const waitForBoth = deferred<string>()
+  let reads = 0
+  const kv = {
+    async get() {
+      reads += 1
+      if (reads === 2) waitForBoth.resolve('29')
+      return waitForBoth.promise
+    },
+    async put() {},
+  }
+
+  const responses = await Promise.all([
+    onRequestPost({ request: translateRequest(), env: aiEnv(kv) } as never),
+    onRequestPost({ request: translateRequest(), env: aiEnv(kv) } as never),
+  ])
+
+  assert.deepEqual(
+    responses.map((r) => r.status).sort(),
+    [200, 429],
+  )
+})
+
+test('KV limiter storage errors report free-service capacity', async () => {
+  const kv = {
+    async get() {
+      throw new Error('kv unavailable')
+    },
+    async put() {},
+  }
+
+  const response = await onRequestPost({ request: translateRequest(), env: aiEnv(kv) } as never)
+
+  assert.equal(response.status, 503)
+  const body = (await response.json()) as { error: { code: string } }
+  assert.equal(body.error.code, 'service_capacity')
+})
+
+test('owner unlock ignores query tokens and accepts stripped fragments', () => {
+  const store = new Map<string, string>()
+  ;(globalThis as any).localStorage = {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => store.set(key, value),
+    removeItem: (key: string) => store.delete(key),
+  }
+  ;(globalThis as any).window = {
+    location: { href: 'https://dualdraft.test/app/?unlock=query-token' },
+    history: {
+      replaceState() {
+        throw new Error('query token should not trigger cleanup')
+      },
+    },
+  }
+
+  captureUnlockFromUrl()
+  assert.equal(loadUnlock(), '')
+
+  let replaced = ''
+  ;(globalThis as any).window = {
+    location: { href: 'https://dualdraft.test/app/#unlock=fragment-token' },
+    history: {
+      replaceState(_state: null, _title: string, url: string) {
+        replaced = url
+      },
+    },
+  }
+
+  captureUnlockFromUrl()
+  assert.equal(loadUnlock(), 'fragment-token')
+  assert.equal(replaced, 'https://dualdraft.test/app/')
+})
+
+test('file import caps reject oversize files and excessive batches', () => {
+  setSizeEntitlement('free_hosted')
+  assert.equal(validateImportFile({ name: 'brief.pdf', size: 1024 }).ok, true)
+  const tooLarge = validateImportFile({ name: 'huge.pdf', size: 6 * 1024 * 1024 })
+  assert.equal(tooLarge.ok, false)
+  if (!tooLarge.ok) assert.match(tooLarge.message, /Free Hosted/)
+  setSizeEntitlement('elevated')
+  assert.equal(validateImportFile({ name: 'mid.pdf', size: 26 * 1024 * 1024 }).ok, true)
+  const elevatedOver = validateImportFile({ name: 'huge.pdf', size: 101 * 1024 * 1024 })
+  assert.equal(elevatedOver.ok, false)
+  if (!elevatedOver.ok) assert.match(elevatedOver.message, /100\.0 MB/)
+  assert.deepEqual(validateImportFile({ name: 'x.png', size: 1 }), {
+    ok: false,
+    message: 'Only .docx, .hwpx, .pdf, .txt, .html, and .md files are supported.',
+  })
+  assert.deepEqual(validateImportFileCount(MAX_IMPORT_FILES + 1), {
+    ok: false,
+    message: `Drop ${MAX_IMPORT_FILES} files or fewer at a time.`,
+  })
+})
+
+test('DOCX gridSpan expansion is capped and degrades to a placeholder', () => {
+  const doc = `<w:document><w:body><w:p><w:r><w:t>before</w:t></w:r></w:p><w:tbl><w:tr><w:tc><w:tcPr><w:gridSpan w:val="10000"/></w:tcPr><w:p><w:r><w:t>x</w:t></w:r></w:p></w:tc></w:tr></w:tbl><w:p><w:r><w:t>after</w:t></w:r></w:p></w:body></w:document>`
+  // The oversized table is dropped (no 10,000-cell expansion) but the rest of
+  // the document still extracts, with a visible placeholder where it was.
+  const blocks = extractDocxBlocks(doc)
+  assert.equal(blocks.some((b) => b.kind === 'table'), false)
+  const texts = blocks.filter((b) => b.kind === 'paragraph').map((b) => b.text)
+  assert.equal(texts[0], 'before')
+  assert.match(texts[1], /Table skipped.*gridSpan is too large/)
+  assert.equal(texts[2], 'after')
+})
+
+test('PDF extraction budget rejects excessive work', () => {
+  setSizeEntitlement('elevated')
+  assert.doesNotThrow(() => assertPdfWorkBudget({ pages: 1, textItems: 20, blocks: 10 }))
+  assert.throws(() => assertPdfWorkBudget({ pages: 501, textItems: 0, blocks: 0 }), /PDF has too many pages/)
+  assert.throws(() => assertPdfWorkBudget({ pages: 1, textItems: 100001, blocks: 0 }), /PDF has too much text/)
+  assert.throws(() => assertPdfWorkBudget({ pages: 1, textItems: 0, blocks: 20001 }), /PDF produced too many blocks/)
+})
+test('zip and import budgets reject expansion', () => {
+  const tooManyEntries = {
+    forEach(cb: (path: string, file: { dir: boolean; _data?: { uncompressedSize?: number } }) => void) {
+      for (let i = 0; i < MAX_ZIP_ENTRIES + 1; i++) cb(`entry-${i}`, { dir: false })
+    },
+  }
+  assert.throws(() => assertZipBudget(tooManyEntries), /too many entries/)
+
+  const tooLargeArchive = {
+    forEach(cb: (path: string, file: { dir: boolean; _data?: { uncompressedSize?: number } }) => void) {
+      cb('big.bin', { dir: false, _data: { uncompressedSize: MAX_ZIP_UNCOMPRESSED_BYTES + 1 } })
+    },
+  }
+  assert.throws(() => assertZipBudget(tooLargeArchive), /expands to too much data/)
+
+  assert.throws(() => assertHwpxSectionBudget(MAX_HWPX_SECTIONS + 1), /too many sections/)
+  assert.throws(() => assertImportXmlBudget(MAX_IMPORT_XML_CHARS + 1), /XML is too large/)
+  assert.throws(() => assertExtractParagraphBudget(MAX_EXTRACT_PARAGRAPHS + 1), /too many paragraphs/)
+
+  const hugeSection = `<hp:p xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph"><hp:run><hp:t>${'x'.repeat(MAX_IMPORT_XML_CHARS)}</hp:t></hp:run></hp:p>`
+  assert.throws(() => extractHwpxParagraphs([hugeSection]), /XML is too large/)
+})
+
+test('zip budget fails closed on entries with no declared size', () => {
+  const missingSize = {
+    forEach(cb: (path: string, file: { dir: boolean; _data?: { uncompressedSize?: number } }) => void) {
+      cb('word/document.xml', { dir: false })
+    },
+  }
+  assert.throws(() => assertZipBudget(missingSize), /expands to too much data/)
+
+  const validSize = {
+    forEach(cb: (path: string, file: { dir: boolean; _data?: { uncompressedSize?: number } }) => void) {
+      cb('word/document.xml', { dir: false, _data: { uncompressedSize: 1024 } })
+    },
+  }
+  assert.doesNotThrow(() => assertZipBudget(validSize))
+})
+
+test('DOCX hyperlink import keeps only safe schemes', () => {
+  const rels = `<Relationships>
+    <Relationship Id="rId1" Type="http://x/hyperlink" Target="https://good.example/x" TargetMode="External"/>
+    <Relationship Id="rId2" Type="http://x/hyperlink" Target="javascript:alert(1)" TargetMode="External"/>
+    <Relationship Id="rId3" Type="http://x/hyperlink" Target="file:///etc/passwd" TargetMode="External"/>
+  </Relationships>`
+  const doc = `<w:document><w:body>
+    <w:p><w:hyperlink r:id="rId1"><w:r><w:t>good</w:t></w:r></w:hyperlink></w:p>
+    <w:p><w:hyperlink r:id="rId2"><w:r><w:t>evil-js</w:t></w:r></w:hyperlink></w:p>
+    <w:p><w:hyperlink r:id="rId3"><w:r><w:t>evil-file</w:t></w:r></w:hyperlink></w:p>
+  </w:body></w:document>`
+
+  const links = extractDocxBlocks(doc, undefined, undefined, rels)
+    .flatMap((b): Run[] => (b.kind === 'paragraph' ? (b.runs ?? []) : []))
+    .map((r) => r.link)
+    .filter((l): l is string => !!l)
+
+  assert.deepEqual(links, ['https://good.example/x'])
+})
+
+test('translate rejects oversized bodies before parsing', async () => {
+  // Cloudflare populates content-length on incoming requests; a minimal fake
+  // isolates the pre-parse guard (Node's Request does not expose it here).
+  let parsed = false
+  const request = {
+    headers: {
+      get: (h: string) => (h === 'content-length' ? '999999' : h === 'cf-connecting-ip' ? '203.0.113.99' : null),
+    },
+    json: async () => {
+      parsed = true
+      return { texts: ['x'], source: 'en', target: 'kr' }
+    },
+  }
+  const response = await onRequestPost({ request, env: { AI: aiEnv(undefined).AI } } as never)
+  assert.equal(response.status, 413)
+  assert.equal(parsed, false)
+})
+
+test('translate rejects a ninth text to preserve free-plan subrequest headroom', async () => {
+  const response = await onRequestPost({
+    request: new Request('https://dualdraft.test/api/translate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ texts: Array.from({ length: 9 }, () => 'text'), source: 'en', target: 'kr' }),
+    }),
+    env: {},
+  } as never)
+  assert.equal(response.status, 400)
+  const body = (await response.json()) as { error: { code: string } }
+  assert.equal(body.error.code, 'too_many_texts')
+})
+
+test('timing-safe compare matches only exact equal-length tokens', () => {
+  assert.equal(timingSafeEqual('s3cret-token', 's3cret-token'), true)
+  assert.equal(timingSafeEqual('s3cret-token', 's3cret-tokeX'), false)
+  assert.equal(timingSafeEqual('s3cret-token', 's3cret-tok'), false)
+  assert.equal(timingSafeEqual('', ''), true)
+})

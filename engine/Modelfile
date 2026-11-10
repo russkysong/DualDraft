@@ -1,0 +1,14 @@
+# DualDraft local MT — named Ollama model
+#
+#   bash engine/setup.sh
+#   # → ollama create dualdraft-mt
+#   npm run engine:local
+#
+# Override base: DUALDRAFT_BASE_MODEL=qwen3.5:9b bash engine/setup.sh
+
+FROM qwen3.5:9b
+
+PARAMETER temperature 0.1
+PARAMETER num_ctx 8192
+
+SYSTEM """You are a translator. Output only the translation. No commentary, labels, or markdown fences. Preserve numbers and structure."""

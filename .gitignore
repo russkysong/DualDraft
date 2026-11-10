@@ -1,0 +1,81 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+.worktrees/
+
+# Local-only sample & template documents — never upload user-provided files.
+# Keep these patterns broad so any future .docx/.hwpx/.pdf dropped into the repo
+# (e.g. for manual QA) stays out of version control by default.
+*.docx
+*.doc
+*.hwpx
+*.pdf
+
+# Single-file build output. `npm run ship:html` may copy a local root
+# HTML file; it is not tracked. The real downloadable file ships from
+# a full (overlay) deploy.
+.build/
+▶ Open DualDraft.html
+
+# Private rules overlay (scripts/pull-rules.sh)
+.dualdraft-rules/
+.dualdraft-rules-present
+
+# Stage evidence and research fixtures stay local until individually reviewed.
+/stages/*/output/**
+!/stages/*/output/.gitkeep
+/scripts/fixtures/en-kr-*
+
+# Private beta packages, staging directories, and model weights.
+*.zip
+private-package/
+candidate-package/
+dualdraft-experimental-en-kr-beta-*/
+model.bin
+*.safetensors
+*.gguf
+*.onnx
+*.ckpt
+*.pt
+*.pth
+
+# Autoresearch ratchet log (Karpathy method). Never commit scores.
+results.tsv
+
+# Local agent session data (if present)
+.claude/
+.superpowers/
+
+.impeccable/
+
+# Python caches
+__pycache__/
+*.py[cod]
+
+# Wrangler local state + secrets
+.wrangler/
+.dev.vars
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Regression runner output (npm run regress); QA bot reads latest-<target>.json
+regress-results/

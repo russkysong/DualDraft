@@ -1,0 +1,23 @@
+{
+  "name": "dualdraft",
+  "displayName": "DualDraft",
+  "version": "0.1.0",
+  "description": "DualDraft agent tools (pre-release): maintainer ICM workspace + AI agent kit docs. Path 1 app at dualdraft.pages.dev.",
+  "author": {
+    "name": "russkysong",
+    "url": "https://codeberg.org/russkysong/dualdraft"
+  },
+  "homepage": "https://codeberg.org/russkysong/dualdraft",
+  "repository": "https://codeberg.org/russkysong/dualdraft.git",
+  "license": "UNLICENSED",
+  "keywords": [
+    "dualdraft",
+    "translation",
+    "docx",
+    "icm",
+    "bilingual",
+    "cloudflare"
+  ],
+  "category": "developer-tools",
+  "skills": "./skills/"
+}

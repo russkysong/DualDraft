@@ -1,0 +1,701 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>DualDraft — Format Generator (preview)</title>
+
+  <!-- All CSS is inlined below so this file works from file:// without a server. -->
+  <style>
+    /* === colors_and_type.css =================================================== */
+    :root {
+      --bg: #141416;
+      --bg-alt: #1a1a1c;
+      --bg-elevated: #202024;
+
+      --text: #e8e6e3;
+      --text-muted: #9a9a9c;
+      --text-faint: #6a6a6d;
+
+      --border: #2a2a2e;
+      --border-strong: #3a3a3e;
+
+      --accent: #d9a85c;
+      --accent-hover: #e6b66e;
+      --accent-soft: rgba(217, 168, 92, 0.14);
+
+      --error: #e06a6a;
+      --error-soft: rgba(224, 106, 106, 0.10);
+
+      --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', sans-serif;
+      --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', Times, serif;
+      --mono: ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+
+      --doc-eng: 'Times New Roman', 'Iowan Old Style', 'Palatino Linotype', Palatino, Times, serif;
+      --doc-kor: 'Batang', 'AppleMyungjo', 'Apple SD Gothic Neo', 'Malgun Gothic', '맑은 고딕', 'Nanum Myeongjo', serif;
+
+      color-scheme: dark;
+      color: var(--text);
+      background: var(--bg);
+      font: 15px/1.55 var(--sans);
+      -webkit-font-smoothing: antialiased;
+      -moz-osx-font-smoothing: grayscale;
+    }
+    body { margin: 0; min-height: 100vh; }
+    ::selection { background: var(--accent-soft); }
+    :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: 2px;
+    }
+
+    /* === styles.css ============================================================ */
+    .koreng-app * { box-sizing: border-box; }
+
+    .koreng-app {
+      max-width: 880px;
+      margin: 0 auto;
+      padding: 3.5rem 1.5rem 5rem;
+      background: var(--bg);
+      color: var(--text);
+      font: 15px/1.55 var(--sans);
+      min-height: 100vh;
+    }
+
+    /* ----- header ----- */
+    .app-header {
+      display: flex; align-items: flex-start; justify-content: space-between;
+      gap: 2rem; margin-bottom: 2.5rem; padding-bottom: 1.5rem;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand h1 {
+      margin: 0; font-size: 1.5rem; font-weight: 600;
+      letter-spacing: -0.015em; line-height: 1.2;
+    }
+    .brand-sub {
+      display: inline-block; margin-left: 0.5rem;
+      font-size: 0.85rem; font-weight: 400;
+      color: var(--text-muted); letter-spacing: 0;
+    }
+    .tagline { margin: 0.35rem 0 0; font-size: 0.85rem; color: var(--text-muted); }
+
+    .auth-block {
+      display: flex; align-items: center; gap: 0.5rem;
+      flex-wrap: wrap; justify-content: flex-end;
+    }
+    .engine-chip {
+      display: inline-flex; align-items: center; gap: 0.45rem;
+      padding: 0.45rem 0.65rem;
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      background: var(--bg-alt);
+      color: var(--text-muted);
+      font-size: 0.82rem;
+    }
+    .engine-chip .dot {
+      width: 0.45rem; height: 0.45rem;
+      border-radius: 999px;
+      background: var(--accent);
+    }
+    .auth-field {
+      display: inline-flex; align-items: center; gap: 0.5rem;
+      padding: 0.35rem 0.65rem; border: 1px solid var(--border);
+      border-radius: 5px; background: var(--bg-alt);
+      font-size: 0.82rem; min-height: 30px;
+    }
+    .auth-label { color: var(--text-muted); font-size: 0.78rem; }
+    .auth-field select {
+      padding: 2px 4px; font-family: inherit; font-size: 0.82rem;
+      border: none; background: transparent; color: var(--text); cursor: pointer;
+    }
+    .auth-field select:focus { outline: none; }
+    .auth-field input {
+      width: 180px; padding: 2px 4px;
+      font-family: var(--mono); font-size: 0.78rem;
+      border: none; background: transparent; color: var(--text);
+    }
+    .auth-field input:focus { outline: none; }
+    .key-chip.unset { border-color: var(--accent); background: var(--accent-soft); }
+    .key-status {
+      display: inline-flex; align-items: center; gap: 0.35rem;
+      color: var(--text); font-size: 0.78rem;
+    }
+    .key-status .dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent); box-shadow: 0 0 5px var(--accent-soft);
+    }
+
+    /* ----- step containers (numbered sections) ----- */
+    .step { margin-bottom: 1.75rem; }
+    .step:last-child { margin-bottom: 0; }
+    .step-label {
+      display: flex; align-items: center; gap: 0.55rem;
+      margin-bottom: 0.65rem; padding-left: 0.1rem;
+    }
+    .step-num {
+      display: inline-flex; align-items: center; justify-content: center;
+      width: 18px; height: 18px; border-radius: 50%;
+      border: 1px solid var(--border-strong);
+      font-size: 0.7rem; font-weight: 600;
+      color: var(--text-muted); font-variant-numeric: tabular-nums;
+    }
+    .step-title {
+      font-size: 0.78rem; font-weight: 600;
+      text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--text-muted);
+    }
+    .step-title-sub { font-weight: 400; color: var(--text-faint); letter-spacing: 0.04em; }
+
+    /* ----- drop zone ----- */
+    .drop-zone {
+      border: 1.5px dashed var(--border); border-radius: 10px;
+      padding: 4rem 2rem; text-align: center;
+      background: var(--bg-alt);
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .drop-zone.is-active { border-color: var(--accent); background: var(--accent-soft); }
+    .drop-main { margin: 0 0 0.4rem; font-size: 1.1rem; font-weight: 500; color: var(--text); }
+    .drop-sub { margin: 0; font-size: 0.85rem; color: var(--text-muted); }
+    .drop-sub code {
+      font-family: var(--mono); font-size: 0.8rem;
+      padding: 1px 5px; background: var(--bg);
+      border: 1px solid var(--border); border-radius: 3px; color: var(--text);
+    }
+    .fake-files {
+      margin-top: 1.5rem; display: flex; gap: 0.5rem;
+      justify-content: center; flex-wrap: wrap;
+    }
+
+    /* ----- file strip ----- */
+    .file-strip {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 1.5rem; padding: 1rem 1.25rem;
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--bg-alt); margin-bottom: 1.25rem; flex-wrap: wrap;
+    }
+    .file-strip-main { display: flex; flex-direction: column; gap: 0.35rem; min-width: 0; }
+    .file-strip-name { display: flex; align-items: center; gap: 0.6rem; flex-wrap: wrap; }
+    .file-strip-name strong {
+      font-size: 0.95rem; font-weight: 600;
+      letter-spacing: -0.005em; color: var(--text);
+    }
+    .file-strip-meta {
+      display: flex; align-items: center; gap: 0.55rem;
+      font-size: 0.8rem; color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+    }
+    .dot-sep {
+      width: 3px; height: 3px; border-radius: 50%;
+      background: var(--text-faint); display: inline-block;
+    }
+    .badge {
+      display: inline-block; padding: 2px 9px;
+      background: var(--accent-soft); color: var(--accent);
+      border-radius: 4px; font-size: 0.78rem; font-weight: 500;
+      letter-spacing: 0.01em;
+    }
+    .file-strip-actions { display: flex; align-items: center; gap: 1rem; }
+
+    /* ----- buttons ----- */
+    .koreng-app button {
+      padding: 6px 14px; font-size: 0.88rem; font-family: inherit; cursor: pointer;
+      border: 1px solid var(--border-strong); background: var(--bg-alt); color: var(--text);
+      border-radius: 5px; transition: border-color 0.12s, background 0.12s, color 0.12s;
+    }
+    .koreng-app button:hover:not(:disabled) { border-color: var(--text-muted); background: var(--bg-elevated); }
+    .koreng-app button:disabled { opacity: 0.4; cursor: not-allowed; }
+    .koreng-app button.primary {
+      padding: 8px 18px; font-size: 0.95rem; font-weight: 500;
+      background: var(--accent); color: #1a1405; border-color: var(--accent);
+    }
+    .koreng-app button.primary:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); color: #1a1405; }
+    .koreng-app button.link {
+      padding: 0; background: none; border: none; color: var(--accent);
+      font-size: inherit; text-decoration: none; border-radius: 0;
+    }
+    .koreng-app button.link:hover:not(:disabled) {
+      color: var(--accent-hover); background: none;
+      text-decoration: underline; text-underline-offset: 3px;
+    }
+    .koreng-app button.link.danger { color: var(--text-muted); }
+    .koreng-app button.link.danger:hover:not(:disabled) { color: var(--error); }
+
+    /* ----- actions ----- */
+    .actions {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 0.75rem; margin-bottom: 1.5rem; flex-wrap: wrap;
+    }
+    .actions-secondary { display: flex; gap: 0.5rem; }
+    .actions--busy { justify-content: flex-start; }
+    .progress { margin: 0; font-size: 0.9rem; color: var(--text-muted); font-variant-numeric: tabular-nums; }
+
+    /* ----- direction picker ----- */
+    .dir-picker {
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--bg-alt); overflow: hidden;
+    }
+    .dir-rows { display: flex; flex-direction: column; }
+    .dir-row {
+      all: unset; display: block;
+      padding: 0.9rem 1.25rem;
+      border-top: 1px solid var(--border);
+      cursor: pointer; transition: background 0.12s;
+    }
+    .dir-row:first-child { border-top: none; }
+    .dir-row:hover { background: rgba(217,168,92,0.04); }
+    .dir-row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; }
+
+    .dir-row-head {
+      display: flex; align-items: center; gap: 0.6rem;
+      margin-bottom: 0.6rem;
+    }
+    .dir-radio {
+      flex: 0 0 auto; width: 14px; height: 14px;
+      border-radius: 50%; border: 1.5px solid var(--border-strong);
+      background: var(--bg);
+      display: inline-flex; align-items: center; justify-content: center;
+      transition: border-color 0.12s;
+    }
+    .dir-row.is-selected .dir-radio { border-color: var(--accent); }
+    .dir-radio-dot {
+      width: 6px; height: 6px; border-radius: 50%;
+      background: var(--accent); opacity: 0; transition: opacity 0.12s;
+    }
+    .dir-row.is-selected .dir-radio-dot {
+      opacity: 1; box-shadow: 0 0 6px var(--accent-soft);
+    }
+    .dir-row-title {
+      font-size: 0.92rem; font-weight: 600;
+      letter-spacing: -0.005em; color: var(--text);
+    }
+    .dir-row.is-selected .dir-row-title { color: var(--accent); }
+    .dir-sep { color: var(--text-faint); font-weight: 400; padding: 0 0.15rem; }
+
+    .dir-grid {
+      display: grid; grid-template-columns: 1fr 1fr;
+      border: 1px solid var(--border); border-radius: 6px;
+      background: var(--bg); overflow: hidden;
+    }
+    .dir-cell {
+      padding: 0.75rem 0.9rem; font-size: 0.85rem;
+      line-height: 1.55; color: var(--text-muted);
+    }
+    .dir-cell + .dir-cell { border-left: 1px solid var(--border); }
+    .dir-cell.en { font-family: var(--doc-eng); }
+    .dir-cell.kr { font-family: var(--doc-kor); }
+    .dir-cell-label {
+      font-family: var(--sans); font-size: 0.7rem;
+      text-transform: uppercase; letter-spacing: 0.06em;
+      color: var(--text-faint); margin-bottom: 0.35rem; font-weight: 500;
+    }
+    .dir-cell-text { color: var(--text); }
+
+    @media (max-width: 640px) {
+      .dir-grid { grid-template-columns: 1fr; }
+      .dir-cell + .dir-cell { border-left: none; border-top: 1px solid var(--border); }
+    }
+
+    /* ----- error ----- */
+    .error {
+      color: var(--error); background: var(--error-soft);
+      border: 1px solid var(--error); padding: 0.6rem 0.9rem;
+      border-radius: 6px; margin-top: 1.25rem; font-size: 0.88rem;
+    }
+
+    /* ----- preview canvas ----- */
+    .preview {
+      margin-top: 0.5rem; padding: 1.1rem 1.25rem 1.25rem;
+      border: 1px solid var(--border); border-radius: 8px;
+      background: var(--bg-alt);
+    }
+    .preview-head {
+      display: flex; align-items: center; justify-content: space-between;
+      padding-bottom: 0.75rem; margin-bottom: 0.25rem;
+      border-bottom: 1px solid var(--border);
+      font-size: 0.88rem; color: var(--text-muted);
+    }
+    .preview-head strong { color: var(--text); font-weight: 500; letter-spacing: 0.01em; }
+    .preview-table { display: flex; flex-direction: column; }
+    .preview-row {
+      display: grid; grid-template-columns: 1fr 12px 1fr;
+      padding: 0.9rem 0; border-top: 1px solid var(--border);
+    }
+    .preview-row:first-child { border-top: none; }
+    .preview-cell {
+      padding: 0 0.6rem; font-size: 0.9rem; line-height: 1.5;
+      white-space: pre-wrap; color: var(--text);
+    }
+    .preview-row > .preview-cell:nth-child(1) { grid-column: 1; }
+    .preview-row > .preview-cell:nth-child(2) { grid-column: 3; }
+    .preview-cell.eng { font-family: var(--doc-eng); }
+    .preview-cell.kor { font-family: var(--doc-kor); }
+    .preview-cell.tgt { background: var(--accent-soft); border-radius: 4px; }
+    .preview-hint {
+      margin: 1rem 0 0; padding-top: 0.85rem;
+      border-top: 1px dashed var(--border);
+      font-size: 0.82rem; font-style: italic; color: var(--text-muted);
+    }
+  </style>
+</head>
+<body data-screen-label="01 Translator">
+  <div id="root"></div>
+
+  <!-- React + Babel-standalone via CDN. Internet required on first load,
+       but no local server. Babel transpiles the inline JSX below at runtime. -->
+  <script src="https://unpkg.com/react@18.3.1/umd/react.development.js"
+          integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L"
+          crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js"
+          integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm"
+          crossorigin="anonymous"></script>
+  <script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js"
+          integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y"
+          crossorigin="anonymous"></script>
+
+  <script type="text/babel" data-presets="react">
+    /* ===== Header.jsx ===== */
+    function Header({ busy }) {
+      return (
+        <header className="app-header">
+          <div className="brand">
+            <h1>DualDraft — Format Generator</h1>
+            <p className="tagline">Side-by-side Korean ↔ English documents, formatted for review</p>
+          </div>
+          <div className="auth-block">
+            <span className={`engine-chip${busy ? ' is-busy' : ''}`} title="Built-in free translation engine — no key, no account.">
+              <span className="dot" aria-hidden="true"></span>
+              Free engine · no key
+            </span>
+          </div>
+        </header>
+      );
+    }
+
+    /* ===== DropZone.jsx ===== */
+    function DropZone({ dragging, onDragOver, onDragLeave, onDrop, onPickFake }) {
+      return (
+        <section className="step">
+          <div className="step-label">
+            <span className="step-num">1</span>
+            <span className="step-title">Document</span>
+          </div>
+          <div
+            className={`drop-zone${dragging ? ' is-active' : ''}`}
+            onDragOver={onDragOver}
+            onDragLeave={onDragLeave}
+            onDrop={onDrop}
+            aria-label="Drop .docx, .hwpx, or .pdf file here"
+          >
+            <p className="drop-main">Drop a .docx, .hwpx, or .pdf file</p>
+            <p className="drop-sub">
+              Output saved as <code>&lt;name&gt;.&lt;source&gt;-&lt;target&gt;.docx</code>
+            </p>
+            <div className="fake-files">
+              <button onClick={() => onPickFake('contract-2026.docx', 'kor-to-eng')}>try contract-2026.docx</button>
+              <button onClick={() => onPickFake('petition-2026.hwpx', 'kor-to-eng')}>try petition-2026.hwpx</button>
+              <button onClick={() => onPickFake('press-release.pdf', 'eng-to-kor')}>try press-release.pdf</button>
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    /* ===== DirectionPicker.jsx ===== */
+    function DirectionPicker({ value, onChange }) {
+      const ROWS = [
+        {
+          id: 'auto',
+          title: { en: 'Auto-detect', kr: '자동 감지' },
+          cells: [
+            { lang: 'en', label: 'Description', text: 'The tool reads the first paragraphs and chooses the direction for you. Recommended for mixed or unfamiliar documents.' },
+            { lang: 'kr', label: '설명',         text: '문서의 첫 단락을 분석하여 번역 방향을 자동으로 결정합니다. 혼합 문서나 출처가 불분명한 문서에 권장됩니다.' },
+          ],
+        },
+        {
+          id: 'kor-to-eng',
+          title: { en: 'Korean → English', kr: '한국어 → 영어' },
+          cells: [
+            { lang: 'kr', label: '원문',        text: '본 계약 당사자들은 본 계약이 대한민국 법률에 의해 규율되고 해석되는 것에 동의한다.' },
+            { lang: 'en', label: 'Translation', text: 'The parties hereto agree that this Agreement shall be governed by and construed in accordance with the laws of the Republic of Korea.' },
+          ],
+        },
+        {
+          id: 'eng-to-kor',
+          title: { en: 'English → Korean', kr: '영어 → 한국어' },
+          cells: [
+            { lang: 'en', label: 'Source',     text: 'The Company hereby grants the Employee a non-exclusive, non-transferable license to use the Materials.' },
+            { lang: 'kr', label: '번역문',      text: '회사는 직원에게 자료를 사용할 수 있는 비독점적이고 양도 불가능한 라이선스를 부여한다.' },
+          ],
+        },
+      ];
+
+      return (
+        <section className="step" aria-label="Translation direction">
+          <div className="step-label">
+            <span className="step-num">2</span>
+            <span className="step-title">Direction <span className="step-title-sub">· 번역 방향</span></span>
+          </div>
+          <div className="dir-picker">
+            <div className="dir-rows" role="radiogroup" aria-label="Translation direction">
+              {ROWS.map((row) => {
+                const selected = value === row.id;
+                return (
+                  <button
+                    type="button"
+                    key={row.id}
+                    role="radio"
+                    aria-checked={selected}
+                    className={`dir-row${selected ? ' is-selected' : ''}`}
+                    onClick={() => onChange(row.id)}
+                  >
+                    <div className="dir-row-head">
+                      <span className="dir-radio" aria-hidden="true">
+                        <span className="dir-radio-dot"></span>
+                      </span>
+                      <span className="dir-row-title">
+                        {row.title.en} <span className="dir-sep" aria-hidden="true">·</span> {row.title.kr}
+                      </span>
+                    </div>
+                    <div className="dir-grid">
+                      {row.cells.map((cell, i) => (
+                        <div className={`dir-cell ${cell.lang === 'kr' ? 'kr' : 'en'}`} key={i}>
+                          <div className="dir-cell-label">{cell.label}</div>
+                          <div className="dir-cell-text">{cell.text}</div>
+                        </div>
+                      ))}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+        </section>
+      );
+    }
+
+    /* ===== FileStrip.jsx ===== */
+    function FileStrip({ fileName, direction, paragraphs, counts, onSwap, onReset, busy }) {
+      const dirLabel = direction === 'kor-to-eng' ? 'Korean → English' : 'English → Korean';
+      return (
+        <section className="file-strip">
+          <div className="file-strip-main">
+            <div className="file-strip-name">
+              <strong>{fileName}</strong>
+              <span className="badge">{dirLabel}</span>
+            </div>
+            <div className="file-strip-meta">
+              {paragraphs} paragraph{paragraphs === 1 ? '' : 's'}
+              <span className="dot-sep" aria-hidden="true"></span>
+              {counts.hangul.toLocaleString()} Hangul
+              <span className="dot-sep" aria-hidden="true"></span>
+              {counts.latin.toLocaleString()} Latin
+            </div>
+          </div>
+          <div className="file-strip-actions">
+            <button className="link" onClick={onSwap} disabled={busy}>swap direction</button>
+            <button className="link danger" onClick={onReset} disabled={busy}>change file</button>
+          </div>
+        </section>
+      );
+    }
+
+    /* ===== Actions.jsx ===== */
+    function Actions({ hasKey, busyKind, progress, onTranslate, onPreview, onSkeleton, onCancel }) {
+      if (busyKind === 'translating' && progress) {
+        return (
+          <div className="actions actions--busy">
+            <p className="progress">Translating {progress.done} / {progress.total}…</p>
+            <button onClick={onCancel}>Cancel</button>
+          </div>
+        );
+      }
+      if (busyKind === 'previewing') {
+        return (
+          <div className="actions actions--busy">
+            <p className="progress">Previewing 3 paragraphs…</p>
+            <button onClick={onCancel}>Cancel</button>
+          </div>
+        );
+      }
+      return (
+        <div className="actions">
+          <div className="actions-secondary">
+            <button onClick={onPreview} disabled={!hasKey} title="Translate the first 3 substantive paragraphs.">Preview 3</button>
+            <button onClick={onSkeleton}>Skeleton only</button>
+          </div>
+          <button className="primary" onClick={onTranslate} disabled={!hasKey}>Translate &amp; generate</button>
+        </div>
+      );
+    }
+
+    /* ===== PreviewCanvas.jsx ===== */
+    function PreviewCanvas({ direction, pairs, onDismiss }) {
+      return (
+        <section className="preview">
+          <div className="preview-head">
+            <strong>Preview · {pairs.length} paragraph{pairs.length === 1 ? '' : 's'}</strong>
+            <button className="link" onClick={onDismiss}>dismiss</button>
+          </div>
+          <div className="preview-table">
+            {pairs.map((pair, i) => (
+              <div className="preview-row" key={i}>
+                {direction === 'eng-to-kor' ? (
+                  <>
+                    <div className="preview-cell src eng">{pair.source}</div>
+                    <div className="preview-cell tgt kor">{pair.translation}</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="preview-cell src kor">{pair.source}</div>
+                    <div className="preview-cell tgt eng">{pair.translation}</div>
+                  </>
+                )}
+              </div>
+            ))}
+          </div>
+          <p className="preview-hint">If this reads right, run <em>Translate &amp; generate</em> to produce the full document.</p>
+        </section>
+      );
+    }
+
+    /* ===== ErrorBanner.jsx ===== */
+    function ErrorBanner({ message }) {
+      if (!message) return null;
+      return <p className="error">{message}</p>;
+    }
+
+    /* ===== App.jsx ===== */
+    const KOR_PAIRS = [
+      { source: '본 계약 당사자들은 본 계약이 대한민국 법률에 의해 규율되고 해석되는 것에 동의한다.', translation: 'The parties hereto agree that this Agreement shall be governed by and construed in accordance with the laws of the Republic of Korea.' },
+      { source: '제3조 (계약기간) 본 계약의 유효기간은 체결일로부터 1년으로 한다.', translation: 'Article 3 (Term) The term of this Agreement shall be one (1) year from the date of execution.' },
+      { source: '"기밀정보"란 본 계약의 이행 과정에서 일방 당사자가 상대방으로부터 취득하는 일체의 정보를 의미한다.', translation: '"Confidential Information" means any and all information obtained by a Party from the other Party in the course of performance of this Agreement.' },
+    ];
+    const ENG_PAIRS = [
+      { source: 'The Company hereby grants the Employee a non-exclusive, non-transferable license to use the Materials solely for the purposes set forth herein.', translation: '회사는 본 계약에 명시된 목적에 한하여 직원에게 자료를 사용할 수 있는 비독점적이고 양도 불가능한 라이선스를 부여한다.' },
+      { source: 'Section 4.1 — Each Party shall comply with all applicable laws and regulations of the Republic of Korea.', translation: '제4.1조 — 각 당사자는 대한민국의 모든 관련 법률 및 규정을 준수하여야 한다.' },
+      { source: 'Notwithstanding the foregoing, neither Party shall be liable for indirect, incidental, or consequential damages.', translation: '전술한 내용에도 불구하고, 어느 당사자도 간접적, 부수적 또는 결과적 손해에 대하여 책임을 지지 않는다.' },
+    ];
+
+    function App() {
+      const [fileName, setFileName] = React.useState(null);
+      const [direction, setDirection] = React.useState(null);
+      const [dirChoice, setDirChoice] = React.useState('auto');
+      const [paragraphs, setParagraphs] = React.useState(0);
+      const [counts, setCounts] = React.useState({ hangul: 0, latin: 0 });
+
+      const [dragging, setDragging] = React.useState(false);
+      const [busyKind, setBusyKind] = React.useState(null);
+      const [progress, setProgress] = React.useState(null);
+      const [preview, setPreview] = React.useState(null);
+      const [error, setError] = React.useState(null);
+      const cancelRef = React.useRef(null);
+
+      const hasKey = !!keyValue.trim();
+      const busy = !!busyKind;
+
+      function pickFake(name, detectedDir) {
+        const dir = dirChoice === 'auto' ? detectedDir : dirChoice;
+        setFileName(name);
+        setDirection(dir);
+        setParagraphs(47);
+        setCounts(dir === 'kor-to-eng' ? { hangul: 1283, latin: 12 } : { hangul: 8, latin: 2104 });
+        setPreview(null);
+        setError(null);
+      }
+      function resetDoc() {
+        setFileName(null); setDirection(null); setParagraphs(0); setCounts({hangul:0,latin:0});
+        setPreview(null); setError(null);
+      }
+      function swap() {
+        setDirection((d) => (d === 'kor-to-eng' ? 'eng-to-kor' : 'kor-to-eng'));
+      }
+
+      function onDragOver(e) { e.preventDefault(); setDragging(true); }
+      function onDragLeave() { setDragging(false); }
+      function onDrop(e) {
+        e.preventDefault(); setDragging(false);
+        pickFake('dropped-document.hwpx', 'kor-to-eng');
+      }
+
+      async function fakeJob(kind, total, onTick) {
+        setBusyKind(kind);
+        setError(null);
+        let cancelled = false;
+        cancelRef.current = () => { cancelled = true; };
+        for (let i = 1; i <= total; i++) {
+          await new Promise((r) => setTimeout(r, kind === 'previewing' ? 380 : 90));
+          if (cancelled) {
+            setBusyKind(null); setProgress(null);
+            setError(`${kind === 'previewing' ? 'Preview' : 'Translation'} cancelled.`);
+            return false;
+          }
+          onTick(i);
+        }
+        setBusyKind(null); setProgress(null);
+        return true;
+      }
+
+      async function runPreview() {
+        setProgress({ done: 0, total: 3 });
+        const ok = await fakeJob('previewing', 3, (done) => setProgress({ done, total: 3 }));
+        if (!ok) return;
+        setPreview(direction === 'kor-to-eng' ? KOR_PAIRS : ENG_PAIRS);
+      }
+      async function runTranslate() {
+        setProgress({ done: 0, total: paragraphs });
+        const ok = await fakeJob('translating', paragraphs, (done) => setProgress({ done, total: paragraphs }));
+        if (!ok) return;
+        const blob = new Blob([`Fake bilingual export of ${fileName}`], { type: 'text/plain' });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url; a.download = (fileName || 'document').replace(/\.(docx|hwpx|pdf)$/i, '') + '.bilingual.txt';
+        document.body.appendChild(a); a.click(); document.body.removeChild(a);
+        URL.revokeObjectURL(url);
+      }
+      function cancel() { cancelRef.current?.(); }
+      function skeleton() {
+        setError('Skeleton mode is faked in this UI kit — wire it up to bilingual.ts to generate a real source-only DOCX.');
+      }
+
+      const loaded = !!(fileName && direction);
+
+      return (
+        <main className="koreng-app">
+          <Header busy={busy} />
+          {!loaded ? (
+            <>
+              <DropZone
+                dragging={dragging}
+                onDragOver={onDragOver} onDragLeave={onDragLeave} onDrop={onDrop}
+                onPickFake={pickFake}
+              />
+              <DirectionPicker value={dirChoice} onChange={setDirChoice} />
+            </>
+          ) : (
+            <>
+              <FileStrip
+                fileName={fileName} direction={direction}
+                paragraphs={paragraphs} counts={counts}
+                onSwap={swap} onReset={resetDoc} busy={busy}
+              />
+              <Actions
+                hasKey={hasKey} busyKind={busyKind} progress={progress}
+                onTranslate={runTranslate} onPreview={runPreview}
+                onSkeleton={skeleton} onCancel={cancel}
+              />
+              {preview && (
+                <PreviewCanvas direction={direction} pairs={preview} onDismiss={() => setPreview(null)} />
+              )}
+            </>
+          )}
+          <ErrorBanner message={error} />
+        </main>
+      );
+    }
+
+    /* ===== mount ===== */
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<App />);
+  </script>
+</body>
+</html>

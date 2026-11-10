@@ -1,0 +1,20 @@
+DualDraft
+Copyright (c) 2026 russkysong
+
+This product includes software developed by russkysong.
+
+src/term-compliance.ts and its test were ported from TransLens
+(https://codeberg.org/russkysong/translens) under the Apache License,
+Version 2.0. The original work is Copyright of its authors. A copy of
+the Apache License is in LICENSES/Apache-2.0.txt.
+
+This product also uses the following third-party components:
+
+- pdfjs-dist, licensed under the Apache License, Version 2.0
+  (https://github.com/mozilla/pdf.js)
+- docx, licensed under the MIT License
+  (https://github.com/dolanmiu/docx)
+- jszip, licensed under the MIT License or GPLv3
+  (https://github.com/Stuk/jszip)
+
+The contents of the NOTICE file are for informational purposes only and do not modify the License.
