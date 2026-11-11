@@ -4,7 +4,7 @@
 > source on the left, translation on the right, paired row-by-row for review in Word.
 > **Korean · English · Russian · Japanese, any direction. No API key, no account, no install.**
 
-![License](https://img.shields.io/badge/license-Apache%202.0-blue.svg)
+![License](https://img.shields.io/badge/license-Proprietary-lightgrey.svg)
 ![Languages](https://img.shields.io/badge/languages-ko%20%C2%B7%20en%20%C2%B7%20ru%20%C2%B7%20ja-brightgreen)
 ![Engine](https://img.shields.io/badge/engine-Cloudflare%20AI-blue)
 ![Keyless](https://img.shields.io/badge/visitors-no%20key%20needed-brightgreen)
@@ -188,8 +188,10 @@ KV rate-limit counters — never document text.
 
 ## License
 
-Licensed under the Apache License, Version 2.0. See [LICENSE](LICENSE) and
-[NOTICE](NOTICE). © 2026 russkysong.
+Proprietary. See [LICENSE](LICENSE). © 2026 russkysong. No permission is
+granted to copy, modify, or redistribute the source or the two-column template
+format without prior written permission. Hosted use for translating documents
+does not grant rights to the underlying code or format.
 
 The drafting rule pack and product document format used by the hosted app are
 a private overlay. This repository ships stub versions of those files on the
@@ -200,6 +202,6 @@ files from a private rules repo at build time (`scripts/pull-rules.sh`,
 `npm run build:site:full`). The downloadable single-file HTML is produced by a
 full (overlay) build and ships from the hosted site, not from this tree.
 
-`src/term-compliance.ts` and its test are ported from TransLens under the
-Apache License, Version 2.0; the licence text is in
+Third-party dependencies and the TransLens-ported `src/term-compliance.ts`
+remain under their own licenses; see [NOTICE](NOTICE) and
 [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).
