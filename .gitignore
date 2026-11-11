@@ -36,6 +36,14 @@ dist-ssr
 !/stages/*/output/.gitkeep
 /scripts/fixtures/en-kr-*
 
+# EN-KR research / training tooling and private packaging stay local.
+/scripts/en-kr-*
+engine/nmt/
+packaging/
+landing/media/
+docs/*checkpoint*
+docs/mac-checkpoint-*.md
+
 # Private beta packages, staging directories, and model weights.
 *.zip
 private-package/
@@ -55,7 +63,6 @@ results.tsv
 # Local agent session data (if present)
 .claude/
 .superpowers/
-
 .impeccable/
 
 # Python caches
