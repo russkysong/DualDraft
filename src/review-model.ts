@@ -16,7 +16,7 @@ export interface ReviewQuery {
 export function cloneBlocks(blocks: SourceBlock[]): SourceBlock[] {
   return blocks.map((block) =>
     block.kind === 'paragraph'
-      ? { ...block, ...(block.runs ? { runs: block.runs.map((run) => ({ ...run })) } : {}) }
+      ? { ...block, ...(block.runs ? { runs: block.runs.map((run) => ({ ...run })) } : {}), ...(block.paragraphIndent ? { paragraphIndent: { ...block.paragraphIndent } } : {}) }
       : { kind: 'table', rows: block.rows.map((row) => [...row]) },
   )
 }

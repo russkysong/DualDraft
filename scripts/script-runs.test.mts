@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import test from 'node:test'
 import JSZip from 'jszip'
 import { segmentByScript } from '../src/langs.ts'
@@ -16,9 +15,7 @@ test('segmentByScript splits by script; whitespace attaches to its run', () => {
   assert.deepEqual(kinds('カナ123'), ['C:カナ', 'L:123']) // kana counts as CJK (Japanese)
 })
 
-const HAS_RULES = existsSync(new URL('../.dualdraft-rules-present', import.meta.url))
-
-test('built KO docx sizes Korean glyphs at 16 (8pt) and digits/symbols at 18 (9pt)', { skip: HAS_RULES ? false : 'requires dualdraft-rules overlay' }, async () => {
+test('built KO docx sizes Korean glyphs at 16 (8pt) and digits/symbols at 18 (9pt)', async () => {
   const blob = await buildBilingualDoc(paragraphsToBlocks(['제1조 10% 항목']), { source: 'kr', target: 'en' })
   const zip = await JSZip.loadAsync(Buffer.from(await blob.arrayBuffer()))
   const xml = await zip.file('word/document.xml')!.async('string')

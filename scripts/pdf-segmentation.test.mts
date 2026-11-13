@@ -3,11 +3,9 @@
  * Exact arrays + non-whitespace preservation. Flyer mash vs legal-token islands.
  */
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import test from 'node:test'
 import { joinLinesIntoParagraphs, type PdfLine } from '../src/pdf-paragraphs.ts'
 import { blocksFromPdfItems, extractPdfBlocksFromItems } from '../src/pdf.ts'
-const HAS_RULES = existsSync(new URL('../.dualdraft-rules-present', import.meta.url))
 
 const Y = 12
 
@@ -134,7 +132,7 @@ test('marker-only line merges with the following body', () => {
   assert.deepEqual(paras, ['1. 내용은 비밀로 유지한다'])
 })
 
-test('press-briefing openers stay separate paragraphs', { skip: HAS_RULES ? false : 'requires dualdraft-rules overlay' }, () => {
+test('press-briefing openers stay separate paragraphs', () => {
   const source = ['⇒ 안내 내용', '□ 별도 내용', 'ㅇ 추가 내용', '* 참고 내용', '- 상세 내용']
   const paras = joinLinesIntoParagraphs(lines(source, 24))
   assertPreserved(paras, source)

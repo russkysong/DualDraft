@@ -14,8 +14,7 @@ Vite proxies `/api` to the wrangler dev server (see `vite.config.ts`).
 ## Secrets
 
 Copy `.dev.vars.example` to `.dev.vars` and set `DEEPL_API_KEY` and
-`DEEPL_UNLOCK` for the owner-unlocked DeepL flow. Optionally set
-`GROQ_API_KEY` so the proxy can fail over when Workers AI is exhausted.
+`DEEPL_UNLOCK` for the owner-unlocked DeepL flow.
 Key ends in `:fx` on the DeepL Free plan. Visit
 `http://localhost:5173/#unlock=<passphrase>` once to store the unlock token
 in that browser.
@@ -24,7 +23,6 @@ Engine mode for local dev: **DeepL**
 
 - `DeepL` — requires `.dev.vars` key + unlock token
 - `fallback-only` — exercises Cloudflare AI with no DeepL key
-- Groq failover — requires `GROQ_API_KEY` when Workers AI fails
 
 ## Commands
 
@@ -33,8 +31,7 @@ npm install
 npm run dev:api      # terminal A
 npm run dev          # terminal B
 npm run check        # svelte-check + tsc
-npm run build        # single-file → .build/▶ Open DualDraft.html (gitignored)
-npm run ship:html    # build, then copy it to the tracked ▶ Open DualDraft.html
+npm run build        # single-file → ▶ Open DualDraft.html
 npm run build:site   # landing + /app + download artifact
 npm run deploy       # build:site + wrangler pages deploy
 ```

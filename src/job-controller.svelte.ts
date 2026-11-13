@@ -71,27 +71,22 @@ export class JobController {
   recentlyCopied = $state<number | null>(null)
   elapsedMs = $state(0)
   tipIndex = $state(0)
-  /** Engine that served this job's run ('deepl' | 'workers-ai' | 'groq' | 'local' | null).
+  /** Engine that served this job's run ('deepl' | 'workers-ai' | 'local' | null).
    * Set via the onEngine callback; null until the first engine event arrives. */
   #engineId = $state<string | null>(null)
   floorUsed = $state(false)
-  /** Rows the meaning-flip check flagged for review (advisory). */
-  reviewFlagged = $state(0)
   /** Human-readable engine label for the expanded-lane JobDetail header. */
   engineLabel = $derived.by((): string =>
     this.#engineId === 'deepl'
       ? 'DeepL'
-      : this.#engineId === 'groq'
-        ? 'Groq (backup)'
-        : this.#engineId === 'local'
-          ? 'Local (Ollama)'
-          : 'Cloudflare AI',
+      : this.#engineId === 'local'
+        ? 'Local'
+        : 'Cloudflare AI',
   )
 
   noteEngine(engine: string, quality?: EngineQuality) {
     this.#engineId = engine
     if (quality?.degraded) this.floorUsed = true
-    if (quality?.review?.flagged) this.reviewFlagged += quality.review.flagged
   }
 
   // sampling buffer for ETA / throughput / latency
@@ -151,7 +146,6 @@ export class JobController {
       this.liveItems = []
       this.expandedItems = new Set()
       this.floorUsed = false
-      this.reviewFlagged = 0
     }
     this.jobStartMs = performance.now()
     this.elapsedMs = 0

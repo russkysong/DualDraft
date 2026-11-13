@@ -1,5 +1,4 @@
 import assert from 'node:assert/strict'
-import { existsSync } from 'node:fs'
 import test from 'node:test'
 import {
   PausedOfflineError,
@@ -10,6 +9,7 @@ import {
   pendingIndices,
   proxyTimeoutMs,
   setMtEngineRoute,
+  setMtModeRoute,
   translateParagraphs,
   type EngineQuality,
 } from '../src/engine.ts'
@@ -115,6 +115,176 @@ test('proxyTimeoutMs is finite and scales with batch size', () => {
   assert.ok(proxyTimeoutMs(8) >= proxyTimeoutMs(1))
   assert.ok(proxyTimeoutMs(8) <= 600_000)
   setMtEngineRoute('hosted')
+})
+
+test('local failure preserves completed work without marking source text translated', async () => {
+  const oldFetch = globalThis.fetch
+  const completed = new Map<number, string>()
+  let calls = 0
+  setMtEngineRoute('local')
+  globalThis.fetch = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    calls++
+    const body = JSON.parse(String(init?.body)) as { texts: string[] }
+    return calls === 1
+      ? new Response(JSON.stringify({ translations: body.texts.map((_, i) => `완료 ${i}`), engine: 'local' }), { status: 200 })
+      : new Response(JSON.stringify({ error: { code: 'local_engine_unavailable', message: 'Local inference failed.' } }), { status: 502 })
+  }) as typeof fetch
+  try {
+    await assert.rejects(translateParagraphs(Array.from({ length: 9 }, (_, i) => `Source paragraph ${i}.`), {
+      pair: { source: 'en', target: 'kr' }, onItem: ({ index, translation }) => completed.set(index, translation),
+    }), (error: unknown) => error instanceof TranslationServiceError && error.reason === 'engine_unavailable')
+    assert.equal(completed.size, 8)
+    assert.equal(completed.has(8), false)
+    assert.equal(completed.get(0), '완료 0')
+  } finally {
+    setMtEngineRoute('hosted')
+    globalThis.fetch = oldFetch
+  }
+})
+
+test('local fidelity rejection pauses with its message and no automatic retry', async () => {
+  const oldFetch = globalThis.fetch
+  let calls = 0
+  const message = 'The local engine could not preserve this passage.'
+  setMtEngineRoute('local')
+  globalThis.fetch = (async () => {
+    calls++
+    return new Response(JSON.stringify({ error: { code: 'local_fidelity_failed', message } }), { status: 422 })
+  }) as typeof fetch
+  try {
+    await assert.rejects(translateParagraphs(['The buyer shall pay.'], { pair: { source: 'en', target: 'kr' } }),
+      (error: unknown) => {
+        assert.ok(error instanceof TranslationServiceError)
+        assert.equal(error.reason, 'engine_unavailable')
+        assert.equal(error.message, message)
+        return true
+      })
+    assert.equal(calls, 1)
+  } finally {
+    setMtEngineRoute('hosted')
+    globalThis.fetch = oldFetch
+  }
+})
+
+test('local refusal saves healthy siblings and later batches, and Resume sends only unfinished rows', async () => {
+  const oldFetch = globalThis.fetch
+  const completed = new Map<number, string>()
+  const paragraphs = Array.from({ length: 10 }, (_, i) => `Source paragraph ${i}.`)
+  const requested: string[][] = []
+  const progress: number[][] = []
+  let refuse = true
+  setMtEngineRoute('local')
+  setMtModeRoute('quality')
+  globalThis.fetch = async (input, init) => {
+    assert.equal(input, 'http://127.0.0.1:8787/api/translate')
+    const body = JSON.parse(String(init?.body)) as { texts: string[]; mode: string }
+    assert.equal(body.mode, 'quality')
+    requested.push(body.texts)
+    if (requested.length === 1) {
+      setMtEngineRoute('hosted')
+      setMtModeRoute('fast')
+    }
+    if (refuse && body.texts.some(text => text === paragraphs[1] || text === paragraphs[8])) {
+      return new Response(JSON.stringify({ error: { code: 'local_fidelity_failed', message: 'Cannot preserve this passage.' } }), { status: 422 })
+    }
+    return Response.json({ translations: body.texts.map(text => `완료 ${paragraphs.indexOf(text)}`), engine: 'local' })
+  }
+  const opts = {
+    pair: { source: 'en', target: 'kr' } as const,
+    onItem: ({ index, translation }: { index: number; translation: string }) => {
+      assert.equal(completed.has(index), false)
+      completed.set(index, translation)
+    },
+    onProgress: (done: number, total: number) => progress.push([done, total]),
+  }
+  try {
+    await assert.rejects(translateParagraphs(paragraphs, opts), (error: unknown) =>
+      error instanceof TranslationServiceError && error.reason === 'engine_unavailable' && /2 passages/.test(error.message))
+    assert.deepEqual([...completed.keys()], [0, 2, 3, 4, 5, 6, 7, 9])
+    assert.deepEqual(progress, Array.from({ length: 9 }, (_, done) => [done, 10]))
+    assert.equal(requested.filter(texts => texts.length === 1 && texts[0] === paragraphs[1]).length, 1)
+    assert.equal(requested.filter(texts => texts.length === 1 && texts[0] === paragraphs[8]).length, 1)
+    setMtEngineRoute('local')
+    setMtModeRoute('quality')
+    requested.length = 0
+    progress.length = 0
+    refuse = false
+    const translated = await translateParagraphs(paragraphs, opts, completed)
+    assert.deepEqual(requested, [[paragraphs[1], paragraphs[8]]])
+    assert.deepEqual(progress, [[8, 10], [9, 10], [10, 10]])
+    assert.deepEqual(translated, paragraphs.map((_, i) => `완료 ${i}`))
+  } finally {
+    setMtEngineRoute('hosted')
+    setMtModeRoute('quality')
+    globalThis.fetch = oldFetch
+  }
+})
+
+test('cancelling between recovered siblings stops further local requests', async () => {
+  const oldFetch = globalThis.fetch
+  const aborter = new AbortController()
+  const calls: string[][] = []
+  const saved: number[] = []
+  setMtEngineRoute('local')
+  globalThis.fetch = async (_input, init) => {
+    const { texts } = JSON.parse(String(init?.body)) as { texts: string[] }
+    calls.push(texts)
+    if (texts.includes('Refused.')) {
+      return new Response(JSON.stringify({ error: { code: 'local_fidelity_failed', message: 'Cannot preserve this passage.' } }), { status: 422 })
+    }
+    return Response.json({ translations: texts.map(() => '완료'), engine: 'local' })
+  }
+  try {
+    await assert.rejects(translateParagraphs(['Good first.', 'Refused.', 'Good last.'], {
+      pair: { source: 'en', target: 'kr' },
+      signal: aborter.signal,
+      onItem: ({ index }) => { saved.push(index); aborter.abort() },
+    }), { name: 'AbortError' })
+    assert.deepEqual(saved, [0])
+    assert.deepEqual(calls, [['Good first.', 'Refused.', 'Good last.'], ['Good first.']])
+  } finally {
+    setMtEngineRoute('hosted')
+    globalThis.fetch = oldFetch
+  }
+})
+
+test('one refused part never publishes an incomplete split paragraph', async () => {
+  const oldFetch = globalThis.fetch
+  const saved: number[] = []
+  setMtEngineRoute('local')
+  globalThis.fetch = async (_input, init) => {
+    const { texts } = JSON.parse(String(init?.body)) as { texts: string[] }
+    if (texts.some(text => text.includes('Refused tail.'))) {
+      return new Response(JSON.stringify({ error: { code: 'local_fidelity_failed', message: 'Cannot preserve this passage.' } }), { status: 422 })
+    }
+    return Response.json({ translations: texts.map(() => '완료'), engine: 'local' })
+  }
+  try {
+    await assert.rejects(translateParagraphs(['Source '.repeat(2900) + 'Refused tail.', 'Complete row.'], {
+      pair: { source: 'en', target: 'kr' },
+      onItem: ({ index }) => saved.push(index),
+    }), TranslationServiceError)
+    assert.deepEqual(saved, [1])
+  } finally {
+    setMtEngineRoute('hosted')
+    globalThis.fetch = oldFetch
+  }
+})
+
+test('a hosted response using the local refusal code is never split', async () => {
+  const oldFetch = globalThis.fetch
+  let calls = 0
+  setMtEngineRoute('hosted')
+  globalThis.fetch = async () => {
+    calls++
+    return new Response(JSON.stringify({ error: { code: 'local_fidelity_failed', message: 'Cannot preserve this passage.' } }), { status: 422 })
+  }
+  try {
+    await assert.rejects(translateParagraphs(['First.', 'Second.'], { pair: { source: 'en', target: 'kr' } }), TranslationServiceError)
+    assert.equal(calls, 1)
+  } finally {
+    globalThis.fetch = oldFetch
+  }
 })
 
 test('persistent stall after retries surfaces engine_unavailable', async () => {
@@ -260,23 +430,15 @@ test('quality metadata reaches the engine callback', async () => {
   }
 })
 
-const HAS_RULES = existsSync(new URL('../.dualdraft-rules-present', import.meta.url))
-
 test('needsEngineTranslation and countTranslationWork ignore empties and marker-only rows', () => {
   assert.equal(needsEngineTranslation(''), false)
   assert.equal(needsEngineTranslation('   '), false)
   assert.equal(needsEngineTranslation('hello'), true)
-  if (HAS_RULES) {
-    // Outline marker alone is a passthrough (common Korean outline label).
-    assert.equal(needsEngineTranslation('가.'), false)
-    const units = ['', 'hello', '  ', 'world', '나.']
-    assert.equal(countTranslationWork(units), 2)
-    assert.equal(countCompletedTranslationWork(units, new Map([[0, ''], [1, '안녕']])), 1)
-  } else {
-    const units = ['', 'hello', '  ', 'world']
-    assert.equal(countTranslationWork(units), 2)
-    assert.equal(countCompletedTranslationWork(units, new Map([[0, ''], [1, '안녕']])), 1)
-  }
+  // Outline marker alone is a passthrough (common Korean outline label).
+  assert.equal(needsEngineTranslation('가.'), false)
+  const units = ['', 'hello', '  ', 'world', '나.']
+  assert.equal(countTranslationWork(units), 2)
+  assert.equal(countCompletedTranslationWork(units, new Map([[0, ''], [1, '안녕']])), 1)
 })
 
 test('onProgress starts at 0 of engine-work only and never counts empty cells as done', async () => {
@@ -392,4 +554,47 @@ test('terminal batch failure aborts without late callbacks or new batches', asyn
   } finally {
     globalThis.fetch = oldFetch
   }
+})
+
+
+test('Workers AI daily quota pauses immediately with its message instead of retrying', async () => {
+  setMtEngineRoute('hosted')
+  const oldFetch = globalThis.fetch
+  let calls = 0
+  const message = 'Cloudflare AI daily free limit is exhausted. Try again after the daily reset at 09:00 KST.'
+  globalThis.fetch = (async () => {
+    calls++
+    return new Response(JSON.stringify({ error: { code: 'workers_ai_quota', message } }), { status: 502 })
+  }) as typeof fetch
+  try {
+    await assert.rejects(
+      translateParagraphs(['hello'], { pair: { source: 'en', target: 'kr' } }),
+      (error: unknown) => {
+        assert.ok(error instanceof TranslationServiceError)
+        assert.equal(error.reason, 'service_capacity')
+        assert.equal(error.message, message)
+        return true
+      },
+    )
+    assert.equal(calls, 1)
+  } finally {
+    globalThis.fetch = oldFetch
+  }
+})
+
+
+test('DeepL failure preserves its pause message without switching provider or retrying', async () => {
+  const oldFetch = globalThis.fetch
+  setMtEngineRoute('hosted')
+  let calls = 0
+  globalThis.fetch = (async () => { calls++; return new Response(JSON.stringify({ error: { code: 'deepl_unavailable', message: 'DeepL is unavailable. Resume to retry with DeepL.' } }), { status: 502 }) }) as typeof fetch
+  try {
+    await assert.rejects(translateParagraphs(['Hello.'], { pair: { source: 'en', target: 'kr' } }), (error: unknown) => {
+      assert.ok(error instanceof TranslationServiceError)
+      assert.equal(error.reason, 'service_capacity')
+      assert.match(error.message, /Resume to retry with DeepL/)
+      return true
+    })
+    assert.equal(calls, 1)
+  } finally { globalThis.fetch = oldFetch }
 })

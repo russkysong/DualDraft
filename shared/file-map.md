@@ -11,6 +11,7 @@ One-line role for each production file. Agents use this to find edit targets.
 | `JobDetail.svelte` | Document actions and live translation progress |
 | `ReviewWorkspace.svelte` | Paired draft editor with search, filters, review status, and recovery controls |
 | `review-model.ts` | Draft cloning, edits, revert, and review filtering |
+| `review-checks.ts` | Local row warnings and possible term-inconsistency warnings |
 | `review-storage.ts` | Opt-in IndexedDB draft recovery with expiry |
 | `jobs.ts` | Job types and bounded queue |
 | `job-controller.svelte.ts` | Reactive per-job progress and timing |
@@ -39,7 +40,7 @@ One-line role for each production file. Agents use this to find edit targets.
 
 | File | Role |
 |------|------|
-| `api/translate.ts` | Cloudflare AI + Groq failover + owner-unlocked DeepL + CORS |
+| `api/translate.ts` | Cloudflare AI + owner-unlocked DeepL + CORS |
 | `lib/mt-rules.ts` | Shared prompts, strip, fidelity repairs, critical guards |
 
 ## Local engine (`engine/`)
@@ -50,6 +51,7 @@ One-line role for each production file. Agents use this to find edit targets.
 | `launch.mjs` | Start local server on :8787 |
 | `Modelfile` | Named Ollama model `dualdraft-mt` (LDS-style) |
 | `setup.sh` | `ollama create dualdraft-mt` from Modelfile |
+| `nmt/` | Agenda A EN→KR CTranslate2 scaffold (`serve.py` stdin/stdout; not wired yet) |
 | `README.md` | Setup |
 | `AGENTS.md` | No cloud fallback |
 
@@ -75,6 +77,12 @@ One-line role for each production file. Agents use this to find edit targets.
 | `skills/` | Maintainer agent skills (Path 3) |
 | `program.md` | Autoresearch loop contract (human-owned; Karpathy keep/discard) |
 | `scripts/autoresearch-eval.mts` | Immutable `val_score` metric — agents do not edit |
+| `scripts/en-kr-teacher-generate.py` | Agenda A overnight Qwen teacher (resume-safe) |
+| `scripts/en-kr-teacher-filter.mts` | Teacher pair filter (critical guards + register) |
+| `scripts/en-kr-finetune-opus.py` | Full Opus EN→KR fine-tune (MPS fp32, no LoRA) |
+| `scripts/en-kr-finetune-opus-chunked.sh` | Restart-every-N-steps wrapper (MPS thrash workaround) |
+| `scripts/en-kr-ft-to-ct2.sh` | FT checkpoint → CT2 int8 + separate vocabs |
+| `scripts/en-kr-bench-score.py` | Bench scorecard (digits/ops/chrF/COMET) |
 | `scripts/macos-chromium-launch.mjs` | Darwin-safe Chromium spawn (LaunchServices, isolated profile) |
 | `scripts/preview-layout-proof.mjs` | Headless preview layout assertions |
 | `commands/` | Slash commands for dev workspace + AI agent kit pointer |

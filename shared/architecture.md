@@ -9,8 +9,8 @@ file is the agent reference.
 Browser (Svelte app)
   ├─ Hosted: POST /api/translate
   │    → functions/api/translate.ts (Cloudflare Pages Function)
-  │      ├─ public: Cloudflare AI (Llama → Gemma → m2m100) → Groq if AI fails
-  │      └─ owner-unlocked: DeepL → Cloudflare AI → Groq if both fail
+  │      ├─ public: Cloudflare AI (Llama → Gemma → m2m100)
+  │      └─ owner-unlocked: DeepL → Cloudflare AI
   └─ Local: POST http://127.0.0.1:8787/api/translate
        → engine/server.mts → Ollama (never silent cloud fallback)
 ```
@@ -51,7 +51,7 @@ Generates layout with empty translation column. Fully offline, no network.
 Hosted pages always use the online proxy, including when a saved preference says Local.
 The Hosted vs Local (Ollama) toggle (`dualdraft.mtEngine`) appears only on
 `file://`, `localhost`, `127.0.0.1`, and `[::1]`. Local requires
-`npm run engine:local` and never falls back to Workers AI / Groq / DeepL. Use
+`npm run engine:local` and never falls back to Workers AI / DeepL. Use
 Local to develop rule-pack exceptions, then smoke Hosted when quota allows.
 See `engine/README.md` and `stages/02-implement/output/local-mt-engine-implementation.md`.
 
@@ -72,6 +72,7 @@ elevated (unlock / Local) are defined in `_config/qa-size-tiers.md` and
 | `src/App.svelte` | UI: drop zone, language picker, progress, download |
 | `src/ReviewWorkspace.svelte` | Paired source/draft editor, review status, search and filters |
 | `src/review-model.ts` | Immutable draft edits, revert, and review filtering |
+| `src/review-checks.ts` | Local row warnings and possible term-inconsistency warnings |
 | `src/review-storage.ts` | Opt-in IndexedDB draft recovery and expiry |
 | `src/FileLane.svelte`, `src/JobDetail.svelte` | File lanes, actions, and translation progress views |
 | `src/jobs.ts`, `src/job-controller.svelte.ts` | Downloadable app job state, bounded queue, and per-job timing |
@@ -86,9 +87,8 @@ elevated (unlock / Local) are defined in `_config/qa-size-tiers.md` and
 | `functions/api/translate.ts` | Proxy, CORS, per-request caps, rate limit, fallback |
 
 The public model route is returned as aggregate `quality` metadata. A small
-amount of guarded floor use is visible in the UI; widespread floor use tries
-Groq next and only fails closed with `503 engine_degraded` if Groq is missing
-or also fails — so mid-document Free Hosted jobs can still finish.
+amount of guarded floor use is visible in the UI; widespread floor use fails closed with `503 engine_degraded`. Daily neuron
+exhaustion pauses the client with the reset time; no external backup is used.
 
 ## Build outputs
 

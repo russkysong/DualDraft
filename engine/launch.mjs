@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Launch DualDraft Local MT engine (Ollama) on 127.0.0.1:8787.
+ * Launch DualDraft Local MT engine on 127.0.0.1:8787.
  * Mirror of Legaldoomscrolling engine/launch.py pattern.
  */
 import { spawn } from 'node:child_process'
@@ -14,7 +14,14 @@ const child = spawn(process.execPath, ['--import', 'tsx', server], {
   env: process.env,
   cwd: join(__dirname, '..'),
 })
+// The beta launcher owns this PID; propagate shutdown so server/NMT do not orphan.
+for (const signal of ['SIGINT', 'SIGTERM']) {
+  process.on(signal, () => child.kill(signal))
+}
+child.on('error', (error) => {
+  console.error(`[dualdraft-local] launch_failed: ${error.message}`)
+  process.exitCode = 1
+})
 child.on('exit', (code, signal) => {
-  if (signal) process.kill(process.pid, signal)
-  process.exit(code ?? 1)
+  process.exit(code ?? (signal === 'SIGINT' ? 130 : signal === 'SIGTERM' ? 143 : 1))
 })

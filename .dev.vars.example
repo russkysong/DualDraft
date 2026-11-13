@@ -5,9 +5,5 @@
 #                   only for requests sending it (locally: visit
 #                   `/#unlock=<passphrase>` once). Leave both empty to exercise
 #                   the public Cloudflare AI path.
-#   GROQ_API_KEY  — optional. Used only when Workers AI returns all_engines_failed
-#                   (daily neuron quota / outage). Public users stay keyless.
-#                   Prefer this exact name (Pages also accepts groq_API_key).
 DEEPL_API_KEY=
 DEEPL_UNLOCK=
-GROQ_API_KEY=

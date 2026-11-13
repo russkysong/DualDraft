@@ -23,9 +23,11 @@ test('empty-state drop headline is short upload copy, not marketing slogan', asy
   assert.match(source, /Drop to add/)
 })
 
-test('landing product mock uses the same empty-state headline', async () => {
+test('landing preview describes the compare, edit, review and download workflow', async () => {
   const html = await readFile(landingUrl, 'utf8')
-  assert.match(html, /class="m">Drop a document</)
+  assert.match(html, /alt="Illustrated sample workflow: compare a Korean original with its English draft, edit, review, and download Word"/)
+  assert.match(html, /<source media="\(max-width: 600px\)"[^>]*data-still=/)
+  assert.match(html, /<img data-gif-preview[^>]*data-still=/)
   assert.doesNotMatch(html, OLD_HEADLINE)
 })
 
@@ -76,14 +78,14 @@ test('preview grid matches review minmax(0,…) pattern so long text can shrink'
   // Review workspace is the known-good two-column pattern.
   assert.match(
     review,
-    /grid-template-columns:\s*minmax\(0,\s*[^)]+\)\s+\S+\s+minmax\(0,\s*[^)]+\)/,
+    /grid-template-columns:\s*minmax\(0,\s*48\.8fr\)\s*minmax\(0,\s*2\.5fr\)\s*minmax\(0,\s*48\.7fr\)/,
   )
 
   // Preview must use the same shrinkable columns (the pre-fix fr-only track
   // let long source/translation blow past the canvas).
   assert.match(
     app,
-    /\.preview-row\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*[^)]+\)\s+\S+\s+minmax\(0,\s*[^)]+\)/,
+    /\.preview-row\s*\{[\s\S]*?grid-template-columns:\s*minmax\(0,\s*48\.8fr\)\s*minmax\(0,\s*2\.5fr\)\s*minmax\(0,\s*48\.7fr\)/,
   )
   assert.match(app, /\.preview-cell\s*\{[\s\S]*?min-width:\s*0/)
   assert.match(app, /\.preview-cell\s*\{[\s\S]*?overflow-wrap:\s*anywhere/)
@@ -121,13 +123,14 @@ test('empty loaded file names missing text instead of asking for a drop', async 
 
 test('expanded multi-file lane shows the job error banner', async () => {
   const source = await readFile(appUrl, 'utf8')
+  // Ready-lane Preview failures keep status `ready` but still set job.error.
   assert.match(
     source,
-    /ej\.status === 'error' && ej\.error[\s\S]*?class="error"[\s\S]*?\{ej\.error\}/,
+    /ej\.error && ej\.status !== 'translating' && ej\.status !== 'done'[\s\S]*?class="error"[\s\S]*?\{ej\.error\}/,
   )
 })
 
-test('faint text tokens match muted ink so micro-copy meets AA', async () => {
+test('micro-copy keeps the readable app tokens and landing palette', async () => {
   const css = await readFile(new URL('../src/app.css', import.meta.url), 'utf8')
   const landing = await readFile(landingUrl, 'utf8')
   const app = await readFile(appUrl, 'utf8')
@@ -136,10 +139,10 @@ test('faint text tokens match muted ink so micro-copy meets AA', async () => {
   assert.match(css, /--text-faint:\s*#6f6c62/)
   assert.doesNotMatch(css, /--text-faint:\s*#9b988d/)
 
-  assert.match(landing, /--faint:\s*#6f6c62/)
-  assert.match(landing, /--d-faint:\s*#6f6c62/)
-  assert.doesNotMatch(landing, /--faint:\s*#9b988d/)
-  assert.doesNotMatch(landing, /--d-faint:\s*#9b988d/)
+  // The redesigned landing uses direct colors; this pair has 5.65:1 contrast.
+  assert.match(landing, /body\{[^}]*background:#f3f1ea/)
+  assert.match(landing, /\.note\{[^}]*color:#625f56/)
+  assert.match(landing, /footer\{[^}]*color:#625f56/)
 
   assert.match(app, /\.build-stamp\s*\{[\s\S]*?color:\s*var\(--text-faint\)/)
   assert.doesNotMatch(app, /var\(--faint,\s*#999\)/)

@@ -18,7 +18,7 @@ Do **not** change grid/fonts in code first.
 
 ## Load-bearing values
 
-- Grid widths (DXA): **source | spacer | translation** (source | spacer | translation)
+- Grid widths (DXA): **5002 | 256 | 4999** (source | spacer | translation)
 - Per-language fonts and sizes — see full spec file
 - One source block → one table row; source left, target right
 

@@ -90,3 +90,13 @@ test('Free Hosted byte cap applies to every supported extension', () => {
     message: 'Only .docx, .hwpx, .pdf, .txt, .html, and .md files are supported.',
   })
 })
+
+
+test('Free Hosted accepts ten PDF pages and rejects eleven before translation', () => {
+  setSizeEntitlement('free_hosted')
+  assert.doesNotThrow(() => assertPdfWorkBudget({ pages: 10, textItems: 0, blocks: 0 }))
+  assert.throws(
+    () => assertPdfWorkBudget({ pages: 11, textItems: 0, blocks: 0 }),
+    /Free Hosted.*10 PDF pages/,
+  )
+})

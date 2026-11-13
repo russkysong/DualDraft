@@ -46,6 +46,57 @@ system prompt still comes from `buildSystemPrompt` per request.
 curl -s http://127.0.0.1:8787/health
 ```
 
+## Experimental private EN→KR (opt-in)
+
+**Not a release.** Opt-in private preview of the pinned `data-v3-clean-plain@800`
+CTranslate2 model for Local `en`→`kr` only. Semantic fidelity is unverified.
+Agenda A quality gates remain FAIL / UNMEASURED. Public deployment stays blocked.
+
+Prerequisites:
+
+1. Pinned weights at  
+   `~/.cache/dualdraft/nmt/opus-mt-tc-big-en-ko-ft-tokv3-data-v3-clean-plain-int8`  
+   (`model.bin` sha256 must be `ac0e825f…7956a8b`) with separate  
+   `config.json` / `source.spm` / `target.spm` / `source_vocabulary.json` / `target_vocabulary.json`
+2. Python 3 with `ctranslate2` and `sentencepiece`  
+   (`python3 -m pip install -r engine/nmt/requirements.txt` into an isolated env  
+   if needed; set `DUALDRAFT_NMT_PYTHON` to that interpreter)
+3. Repo deps: `npm install`
+
+Launch (loopback only):
+
+```bash
+export DUALDRAFT_EXPERIMENTAL_EN_KO_NMT=1
+npm run engine:local:experimental
+# → http://127.0.0.1:8787  (en→kr uses NMT; other pairs still need Ollama)
+```
+
+Or:
+
+```bash
+DUALDRAFT_EXPERIMENTAL_EN_KO_NMT=1 npm run engine:local
+```
+
+Open the private build HTML (see delivery report), choose **Local**, pair
+**English → Korean**. The UI shows an experimental-draft notice when this route
+serves. Hosted / Online behavior is unchanged. EN→KR on this route does not call
+Ollama or cloud services.
+
+The repaired runtime rejects detected repetition, missing numeric literals,
+changed ellipses and damaged placeholders. It translates placeholder clauses
+intact; if the model cannot represent a protected token, it stops rather than
+splicing separately translated fragments. Unsplittable clauses above the configured
+token budget and incomplete decoder output also stop explicitly.
+
+Fidelity failures return `422 local_fidelity_failed`. Use a current app build so
+the job pauses and retains completed progress rather than copying source text
+into the translation. Earlier private ZIPs/HTML are not automatically updated.
+These checks cannot prove preserved meaning; the pinned model still has known
+omissions and polarity errors, and requires bilingual review.
+
+Attribution: Helsinki-NLP `opus-mt-tc-big-en-ko` (CC-BY-4.0) fine-tuned offline;
+teacher labels Apache-2.0. Never commit cached weights or document bodies.
+
 ## Note on Qwen3.5
 
 The server sends `think: false` on every `/api/chat` call. Without it, Qwen3.5

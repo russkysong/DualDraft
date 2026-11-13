@@ -1,5 +1,5 @@
 <script lang="ts">
-  import type { Job } from './jobs'
+  import { countTranslatables, type Job } from './jobs'
   import type { JobController } from './job-controller.svelte'
   import { detectExt, formatBytes } from './file-meta'
 
@@ -74,7 +74,7 @@
     <div class="lane-meta">
       <div class="lane-top">
         <span class="lane-name" title={job.file.name}>{job.file.name}</span>
-        <span class="lane-status lane-status--{job.status}">{STATUS_LABEL[job.status]}</span>
+        <span class="lane-status lane-status--{job.status}">{job.status === 'paused-offline' && job.error ? 'Paused — service' : STATUS_LABEL[job.status]}</span>
       </div>
       <div class="lane-sub">
         <span class="lane-badge">{ext.toUpperCase()}</span>
@@ -82,10 +82,10 @@
         {#if job.status === 'parsing'}
           <span class="lane-count lane-count--skeleton"></span>
         {:else if job.blocks}
-          {@const n = job.progress.total}
+          {@const n = countTranslatables(job.blocks)}
           <span class="lane-count">{n} row{n === 1 ? '' : 's'}</span>
         {/if}
-        {#if job.status === 'error' && job.error}
+        {#if (job.status === 'error' || job.status === 'paused-offline') && job.error}
           <span class="lane-err" title={job.error}>{job.error}</span>
         {/if}
       </div>
@@ -332,6 +332,8 @@
     flex: 0 0 auto;
   }
   .lane-ctrl {
+    min-height: var(--control-height);
+    min-width: var(--control-height);
     padding: 0.35rem 0.7rem;
     font-size: var(--fs-sm);
     font-family: inherit;
@@ -377,5 +379,7 @@
     .lane-controls {
       justify-content: flex-end;
     }
+    .lane-top { flex-direction: column; gap: 0.2rem; }
+    .lane-name { white-space: normal; overflow-wrap: anywhere; }
   }
 </style>

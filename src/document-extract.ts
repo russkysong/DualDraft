@@ -3,9 +3,10 @@ import {
   assertHwpxSectionBudget,
   assertImportXmlBudget,
 } from './import-limits'
+import type { ParagraphIndent } from './indentation'
 
 /** Character-run formatting carried verbatim from the source's `<w:rPr>` so the
- * left (source) column reproduces emphasis. Translation side stays plain. */
+ * left (source) column reproduces emphasis. */
 export interface Run {
   text: string
   b?: true
@@ -18,11 +19,11 @@ export interface Run {
   link?: string // external hyperlink target (resolved from document.xml.rels)
 }
 
-/** Paragraph alignment from `<w:jc>`. `both` = justified (the format default). */
+/** Paragraph alignment from `<w:jc>`. `both` = justified in the source. */
 export type Align = 'left' | 'center' | 'right' | 'both'
 
 export type SourceBlock =
-  | { kind: 'paragraph'; text: string; runs?: Run[]; align?: Align; footnote?: number; marker?: string; indent?: number }
+  | { kind: 'paragraph'; text: string; runs?: Run[]; align?: Align; footnote?: number; marker?: string; indent?: number; paragraphIndent?: ParagraphIndent }
   | { kind: 'table'; rows: string[][] }
 
 /** Outline nesting depth (0 = flush). Deeper levels indent further, on both columns. */
@@ -626,6 +627,18 @@ function processParagraphs(
     // wins; a flat source falls back to leading-bullet inference.
     const listLevel = pPr.match(/<w:ilvl\b[^>]*\bw:val="(\d+)"/)?.[1]
     const leftIndent = pPr.match(/<w:ind\b[^>]*\bw:left="(\d+)"/)?.[1]
+    const indTag = pPr.match(/<w:ind\b[^>]*>/)?.[0] ?? ''
+    const paragraphIndent: ParagraphIndent = {}
+    for (const [key, attributes] of [['left', ['start', 'left']], ['right', ['end', 'right']], ['firstLine', ['firstLine']], ['hanging', ['hanging']]] as const) {
+      for (const attribute of attributes) {
+        const raw = indTag.match(new RegExp(`\\bw:${attribute}="(-?\\d+)"`))?.[1]
+        if (raw === undefined) continue
+        const value = Number(raw)
+        if (Number.isSafeInteger(value) && Math.abs(value) <= 31680 && (key === 'left' || key === 'right' || value >= 0)) paragraphIndent[key] = value
+        break
+      }
+    }
+    if (paragraphIndent.hanging !== undefined) delete paragraphIndent.firstLine
     // pPr's own rPr is paragraph-mark formatting, not body text — drop it first.
     const body = block.replace(/<w:pPr>[\s\S]*?<\/w:pPr>/, '')
     const runs: Run[] = []
@@ -676,6 +689,7 @@ function processParagraphs(
         ...(align ? { align } : {}),
         ...(marker ? { marker } : {}),
         ...(depth > 0 ? { indent: depth } : {}),
+        ...(Object.keys(paragraphIndent).length ? { paragraphIndent } : {}),
       })
     } else if (out.length && !marker) {
       // Intentional blank line → one spacer row, following the source's spacing.

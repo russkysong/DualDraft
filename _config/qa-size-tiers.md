@@ -8,7 +8,7 @@ chat; update this file if product policy changes.
 
 | Path | When | Cap |
 |------|------|-----|
-| **Free Hosted** | Workers AI / Groq public path; DeepL unlock **not** active | **5 MB** file · **20 PDF pages** · **2,000** extract paragraphs |
+| **Free Hosted** | Workers AI public path; DeepL unlock **not** active | **5 MB** file · **10 PDF pages** · **2,000** extract paragraphs |
 | **DeepL unlock** | Owner unlock (`X-DD-Unlock` / `#unlock=`) | **100 MB** · **500 PDF pages** (near-unlimited; browser-safe ceiling) |
 | **Local (Ollama)** | UI Local engine / `npm run engine:local` | Same as DeepL unlock: **100 MB** · **500 PDF pages** |
 
@@ -17,7 +17,7 @@ chat; update this file if product policy changes.
 | Cap | Applies to |
 |-----|------------|
 | **File bytes** (5 MB / 100 MB) | **All** supported imports: `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`/`.htm`, `.md`/`.markdown` — checked in `validateImportFile` before parse |
-| **PDF pages** (20 / 500) | `.pdf` only (page count during extract) |
+| **PDF pages** (10 / 500) | `.pdf` only (page count during extract) |
 | **Extract paragraphs** (2,000 / 10,000) | All supported types after text extraction (DOCX/HWPX/PDF/TXT/HTML/MD) |
 
 **Not supported** (no XML / no importer): `.doc`, `.hwp` — rejected by extension, not size-tiered.

@@ -17,7 +17,7 @@ Any change to DOCX layout, grid, fonts, or sizes:
 2. Update `src/langs.ts` and/or `src/bilingual.ts` to match
 3. Note the change in verify stage output
 
-Grid widths `source | spacer | translation` and per-language fonts are load-bearing.
+Grid widths `5002 | 256 | 4999` and per-language fonts are load-bearing.
 
 ## Translation
 

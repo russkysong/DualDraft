@@ -11,6 +11,8 @@ test('review workspace compiles and preserves the paired-row accessibility contr
   assert.match(source, /Row \{displayRow\} · Source/)
   assert.match(source, /Row \{displayRow\} ·/)
   assert.match(source, /aria-label="Draft translation for row \{displayRow\}"/)
+  assert.match(source, /Issues · \{issueCount\}/)
+  assert.match(source, /Table row \{issue.cell.row\}, column \{issue.cell.column\}/)
   assert.doesNotMatch(source, />\s*Translation of row/)
   assert.doesNotThrow(() => compile(source, { filename: 'ReviewWorkspace.svelte', generate: 'client' }))
 })

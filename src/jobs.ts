@@ -2,6 +2,11 @@ import type { Ext } from './file-meta'
 import type { SourceBlock } from './document-extract'
 import type { LangPair } from './langs'
 
+/** Proof-card rows include passthroughs; progress counts engine work only. */
+export function countTranslatables(blocks: SourceBlock[]): number {
+  return blocks.reduce((n, block) => n + (block.kind === 'paragraph' ? 1 : block.rows.reduce((m, row) => m + row.length, 0)), 0)
+}
+
 export type JobStatus =
   | 'parsing' | 'ready' | 'translating' | 'paused-offline' | 'error' | 'done'
 

@@ -21,4 +21,5 @@
 `DEEPL_API_KEY`/`DEEPL_UNLOCK` and the request carries a matching unlock header;
 Workers AI handles quota/failure fallback through independent Llama and Gemma
 routes. m2m100 is an emergency floor: limited use is reported, while widespread
-use returns `503 engine_degraded` only after Groq also fails (or is unset). Do not expose user API keys in the browser.
+use returns `503 engine_degraded`. Daily neuron exhaustion returns
+`502 workers_ai_quota`; the client pauses without retrying and shows the reset time. Do not expose user API keys in the browser.

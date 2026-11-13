@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { createQueue, type Job } from '../src/jobs.ts'
+import { createQueue, countTranslatables, type Job } from '../src/jobs.ts'
+
+test('document row counts include passthroughs independently of engine progress', () => {
+  assert.equal(countTranslatables([{ kind: 'paragraph', text: '(a)' }, { kind: 'table', rows: [['[Person 1]', '']] }]), 3)
+})
 
 const fakeJob = (id: string): Job => ({
   id, file: {} as File, ext: 'pdf', sizeBytes: 0, thumb: null,

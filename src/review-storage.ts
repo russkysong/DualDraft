@@ -2,6 +2,7 @@ import type { SourceBlock } from './document-extract'
 import { normalizeLang, type LangPair } from './langs'
 import { cloneBlocks } from './review-model'
 import type { MtModeChoice } from './storage'
+import type { IndentationMode } from './indentation'
 
 const DB_NAME = 'dualdraft-review'
 const STORE_NAME = 'active-review'
@@ -19,6 +20,7 @@ export interface ReviewRecoveryInput {
   reviewed: number[]
   /** Optional for compatibility with existing version-1 recovery records. */
   mtMode?: MtModeChoice
+  indentation?: IndentationMode
 }
 
 export interface ReviewRecoveryRecord extends ReviewRecoveryInput {
@@ -35,6 +37,7 @@ export function newRecoveryRecord(input: ReviewRecoveryInput, now = Date.now()):
     fileName: input.fileName,
     outputBase: input.outputBase,
     mtMode: input.mtMode ?? 'quality',
+    indentation: input.indentation ?? 'original',
     pair: { ...input.pair },
     sourceBlocks: cloneBlocks(input.sourceBlocks),
     draftBlocks: cloneBlocks(input.draftBlocks),
@@ -84,6 +87,7 @@ function isRecoveryRecord(value: unknown): value is ReviewRecoveryRecord {
     && typeof record.fileName === 'string'
     && typeof record.outputBase === 'string'
     && (record.mtMode === undefined || record.mtMode === 'fast' || record.mtMode === 'quality')
+    && (record.indentation === undefined || record.indentation === 'original' || record.indentation === 'none')
     && !!record.pair
     && normalizeLang(record.pair.source) !== null
     && normalizeLang(record.pair.target) !== null

@@ -11,8 +11,7 @@ description: This skill should be used when changing DualDraft translation batch
 Browser
   ├─ Hosted → POST /api/translate → functions/api/translate.ts
   │    ├─ DeepL (DEEPL_API_KEY, unlock-gated)
-  │    ├─ Workers AI: Llama 3.1 8B Fast → Gemma 4 → guarded m2m100 floor
-  │    └─ Groq (GROQ_API_KEY) when Workers AI returns all_engines_failed
+  │    └─ Workers AI: Llama 3.1 8B FP8 → Gemma 4 → guarded m2m100 floor
   └─ Local → POST http://127.0.0.1:8787/api/translate → engine/server.mts → Ollama `dualdraft-mt`
        (never silent cloud fallback; shared rule pack in functions/lib/mt-rules.ts)
        Setup once: `npm run engine:setup` (like LDS `irac-coach`)

@@ -8,16 +8,15 @@
  *   request:  { texts: string[], source: Lang, target: Lang,
  *               mode?: 'fast' | 'quality' }
  *             optional header X-DD-Unlock: <token>
- *   response: { translations: string[], engine: 'deepl' | 'workers-ai' | 'groq',
- *               fallback?: { from: 'deepl' | 'workers-ai', reason },
+ *   response: { translations: string[], engine: 'deepl' | 'workers-ai',
+ *               fallback?: { from: 'deepl', reason },
  *               quality?: { routes, ... } }
  *
  * Engine policy:
  *   - DeepL is used ONLY for requests carrying X-DD-Unlock matching the
  *     server secret DEEPL_UNLOCK (the owner's own unlocked browser), so the
  *     owner's limited DeepL quota is never spent by the public.
- *   - The Cloudflare AI engine for everyone else (and the owner's fallback
- *     when DeepL is exhausted/erroring) is Cloudflare Workers AI, which runs INSIDE
+ *   - The Cloudflare AI engine for public requests is Cloudflare Workers AI, which runs INSIDE
  *     Cloudflare — no datacenter-IP blocking. Three on-platform routes, in a
  *     quality ladder:
  *       1. Llama 3.1 8B Instruct FP8 — quick default public engine (latency).
@@ -30,16 +29,8 @@
  *          reported, and widespread floor use fails closed.
  *     Each ai.run is wall-clock bounded so a hung primary cannot hold the
  *     whole request forever; the next ladder rung runs instead.
- *   - Groq (GROQ_API_KEY) is the off-platform hop when Workers AI returns
- *     all_engines_failed (daily neuron quota, capacity, or binding outage).
- *     Public users stay keyless; the key stays in Pages secrets.
  *
  * Privacy: document text and keys are relayed, never stored or logged.
- *
- * Subrequest budget (Workers free plan = 50 subrequests/request): a Workers
- * AI binding call and each Groq fetch count as subrequests. Worst case is
- * 1 DeepL + 3 AI calls per text + 1 Groq per text. MAX_TEXTS=8 keeps that
- * under 50 (1 + 8 × 3 + 8 = 33, plus KV).
  */
 
 /** Minimal shape of the Workers AI binding we use. m2m100 returns
@@ -55,6 +46,8 @@ interface AiBinding {
   }>
 }
 
+import { normalizeProtectedPlaceholders, repairDeepLTerms, translationFidelityFailures } from '../lib/translation-review'
+
 import {
   type MtLang,
   type MtMode,
@@ -67,8 +60,6 @@ import {
   looksLikeRefusal,
   looksLikeCriticalFailure,
   looksLikeFloorFailure,
-  meaningFlipReview,
-  type MeaningFlipReview,
   translationsPassCriticalGuards,
   BIBLE_EDITION_KO,
   BIBLE_EDITION_RU,
@@ -86,7 +77,6 @@ import {
   repairMissingRuSupplyAnchors,
   looksLikeRoleCollapse,
   looksLikeUntranslatedEnglishGlue,
-  looksLikeIdenticalPassthrough,
   restoreMissingParentheticalDigits,
 } from '../lib/mt-rules'
 
@@ -119,29 +109,15 @@ export {
   repairMissingRuSupplyAnchors,
   looksLikeRoleCollapse,
   looksLikeUntranslatedEnglishGlue,
-  looksLikeIdenticalPassthrough,
   restoreMissingParentheticalDigits,
 }
 
 interface Env {
   DEEPL_API_KEY?: string
   DEEPL_UNLOCK?: string
-  /** Optional off-platform failover when Workers AI is exhausted/unavailable. */
-  GROQ_API_KEY?: string
-  /** Dashboard sometimes stores the same secret with this casing. */
-  groq_API_key?: string
   AI?: AiBinding
   RATE_LIMIT?: KVNamespace
 }
-
-function groqApiKey(env: Env): { key?: string; status: 'ok' | 'missing' | 'empty' } {
-  const raw = env.GROQ_API_KEY ?? env.groq_API_key
-  if (raw === undefined || raw === null) return { status: 'missing' }
-  const key = String(raw).trim()
-  if (!key) return { status: 'empty' }
-  return { key, status: 'ok' }
-}
-
 
 /** Provider language codes. DeepL wants EN-US as a *target* (plain EN is
  * deprecated there) but EN as a *source*. m2m100 uses ISO codes. The prompted
@@ -174,14 +150,6 @@ const OWNER_RATE_LIMIT = 120
 const PRIMARY_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8'
 const SECONDARY_MODEL = '@cf/google/gemma-4-26b-a4b-it'
 const FLOOR_MODEL = '@cf/meta/m2m100-1.2b'
-/** Prefer a non-reasoning Llama for MT; gpt-oss kept as HTTP fallback. */
-const GROQ_MODELS = ['llama-3.3-70b-versatile', 'openai/gpt-oss-20b'] as const
-const GROQ_MODEL = GROQ_MODELS[0]
-const GROQ_CHAT_URL = 'https://api.groq.com/openai/v1/chat/completions'
-const GROQ_ATTEMPT_MS = 45_000
-/** Keep Groq free-tier RPM headroom when Workers AI has already failed. */
-const GROQ_CONCURRENCY = 2
-
 /**
  * Per-attempt wall budgets for one `ai.run`. Workers AI has no cancel API, so
  * a hung call is abandoned via race and the ladder continues. Overridable in
@@ -412,80 +380,27 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   // Owner gate: DeepL only for a request carrying the matching unlock token.
   const unlock = request.headers.get('x-dd-unlock')?.trim() || ''
-  const useDeepL = !!env.DEEPL_API_KEY && !!env.DEEPL_UNLOCK && timingSafeEqual(unlock, env.DEEPL_UNLOCK)
+  const useDeepL = !!env.DEEPL_UNLOCK && timingSafeEqual(unlock, env.DEEPL_UNLOCK)
 
   if (useDeepL) {
+    if (!env.DEEPL_API_KEY) return errorResponse(503, 'deepl_unavailable', 'DeepL is not configured. Completed paragraphs are saved; resume when DeepL is available.')
     const deepl = await callDeepL(env.DEEPL_API_KEY!, texts, source, target)
-    if (deepl.ok && translationsPassCriticalGuards(deepl.translations, texts, source, target)) {
-      return json(200, { translations: deepl.translations, engine: 'deepl' })
-    }
-
-    let reason: 'quota' | 'rate_limited' | 'error' = 'error'
-    if (!deepl.ok) {
-      reason = deepl.status === 456 ? 'quota' : deepl.status === 429 ? 'rate_limited' : 'error'
-    }
-    const ai = await callWorkersAI(env.AI, texts, source, target, mode)
-    if (ai.ok) {
-      return json(200, {
-        translations: ai.translations,
-        engine: 'workers-ai',
-        fallback: { from: 'deepl', reason },
-        quality: ai.quality,
-      })
-    }
-    return respondAfterWorkersAiFailure(env, texts, source, target, mode, ai, { deeplFailed: true })
+    if (deepl.ok) return json(200, { translations: deepl.translations, engine: 'deepl' })
+    if (deepl.status === 456) return errorResponse(503, 'deepl_quota', 'DeepL quota is exhausted. Completed paragraphs are saved; resume after the allowance is available.')
+    if (deepl.status === 429) return json(429, { error: { code: 'deepl_rate_limited', message: 'DeepL is busy. Retry with DeepL shortly.' } })
+    return errorResponse(502, 'deepl_unavailable', 'DeepL is unavailable. Completed paragraphs are saved; resume to retry with DeepL.')
   }
 
-  // Public path: Cloudflare Workers AI, then Groq if the on-platform ladder fails
-  // (including widespread floor / engine_degraded — Groq keeps the job alive).
-  // Limited floor use used to return 200 with quality.degraded=true and never
-  // retry — the UI banner was the only signal. When Groq is configured, treat
-  // degraded as a retry trigger (honest surface if Groq also misses).
+  // Public path stays on Cloudflare Workers AI.
   const ai = await callWorkersAI(env.AI, texts, source, target, mode)
-  if (ai.ok) {
-    if (ai.quality.degraded) {
-      const groqKey = groqApiKey(env)
-      const groq = await callGroq(groqKey.key, texts, source, target, mode)
-      if (groq.ok) {
-        return json(200, {
-          translations: groq.translations,
-          engine: 'groq',
-          fallback: { from: 'workers-ai', reason: 'degraded' },
-          quality: groq.quality,
-          workersAi: { ok: true, degraded: true, quality: ai.quality },
-        })
-      }
-    }
-    return json(200, { translations: ai.translations, engine: 'workers-ai', quality: ai.quality })
-  }
-  return respondAfterWorkersAiFailure(env, texts, source, target, mode, ai)
+  if (ai.ok) return json(200, { translations: ai.translations, engine: 'workers-ai', quality: ai.quality })
+  return respondAfterWorkersAiFailure(ai)
 }
 
-/** After Workers AI refuses a batch, try Groq before failing closed.
- * Widespread floor use used to 503 immediately and skip Groq, which aborted
- * mid-document Free Hosted jobs that still had a working secondary path. */
-async function respondAfterWorkersAiFailure(
-  env: Env,
-  texts: string[],
-  source: Lang,
-  target: Lang,
-  mode: MtMode,
+/** Return the on-platform failure without sending document text to a backup. */
+function respondAfterWorkersAiFailure(
   ai: Extract<Awaited<ReturnType<typeof callWorkersAI>>, { ok: false }>,
-  opts?: { deeplFailed?: boolean },
-): Promise<Response> {
-  const groqKey = groqApiKey(env)
-  const groq = await callGroq(groqKey.key, texts, source, target, mode)
-  if (groq.ok) {
-    const reason =
-      ai.reason === 'quota_exhausted' ? 'quota' : ai.reason === 'engine_degraded' ? 'degraded' : 'error'
-    return json(200, {
-      translations: groq.translations,
-      engine: 'groq',
-      fallback: { from: 'workers-ai', reason },
-      quality: groq.quality,
-      workersAi: { ok: false, reason: ai.reason, detail: ai.detail ?? null },
-    })
-  }
+): Response {
   if (ai.reason === 'engine_degraded') {
     return errorResponse(
       503,
@@ -496,12 +411,9 @@ async function respondAfterWorkersAiFailure(
   return json(502, {
     error: {
       code: ai.reason === 'quota_exhausted' ? 'workers_ai_quota' : 'all_engines_failed',
-      message: opts?.deeplFailed
-        ? 'Both DeepL and the fallback engine failed. Try again shortly.'
-        : ai.reason === 'quota_exhausted'
-          ? 'Cloudflare AI daily free limit is exhausted and the backup engine also failed. Try Local (Ollama) or try again after the daily reset.'
-          : 'The translation engine is unavailable right now. Try again shortly.',
-      detail: groqKey.status !== 'ok' ? `groq_${groqKey.status}` : `groq_${groq.reason}`,
+      message: ai.reason === 'quota_exhausted'
+        ? 'Cloudflare AI daily free limit is exhausted. Try again after the daily reset at 00:00 UTC (09:00 KST).'
+        : 'Cloudflare AI is unavailable right now. Try again shortly.',
       workersAi: { reason: ai.reason, detail: ai.detail ?? null },
     },
   })
@@ -524,6 +436,7 @@ async function callDeepL(key: string, texts: string[], source: Lang, target: Lan
         target_lang: LANG_CODES[target].deeplTarget,
         preserve_formatting: true,
       }),
+      signal: AbortSignal.timeout(30_000),
     })
   } catch {
     return { ok: false, status: 0 }
@@ -533,9 +446,11 @@ async function callDeepL(key: string, texts: string[], source: Lang, target: Lan
     return { ok: false, status: res.status }
   }
   const data = (await res.json().catch(() => null)) as { translations?: Array<{ text?: string }> } | null
-  const out = data?.translations?.map((t) => t.text ?? '')
-  if (!out || out.length !== texts.length) return { ok: false, status: 0 }
-  return { ok: true, translations: out }
+  const out = data?.translations
+  if (!Array.isArray(out) || out.length !== texts.length || out.some((item, i) => typeof item?.text !== 'string' || (texts[i]!.trim() && !item.text.trim()))) return { ok: false, status: 0 }
+  const translations = out.map((item, i) => normalizeProtectedPlaceholders(repairDeepLTerms(item.text!, texts[i]!, source, target), texts[i]!))
+  if (translations.some((text, i) => translationFidelityFailures(texts[i]!, text, source, target).length)) return { ok: false, status: 0 }
+  return { ok: true, translations }
 }
 
 // ---------- Cloudflare Workers AI (free in-platform engine) ----------
@@ -545,14 +460,6 @@ interface EngineQuality {
   secondaryModel: string
   routes: { primary: number; secondary: number; floor: number }
   degraded: boolean
-  /** Advisory meaning-flip check (negation/number/currency/boundary). Never
-   * rejects or reroutes; the app shows a "Meaning check" line when flagged > 0. */
-  review?: MeaningFlipReview
-}
-
-function withReview(texts: string[], out: string[], source: Lang, target: Lang, quality: EngineQuality, mode: MtMode) {
-  if (mode !== 'fast') quality.review = meaningFlipReview(texts, out, source, target)
-  return { ok: true as const, translations: out, quality }
 }
 
 type AiResult =
@@ -586,8 +493,8 @@ function splitSentenceUnits(text: string): string[] {
 
 /** Translate each paragraph through two independent prompted LLMs, then the
  * guarded m2m100 floor. Route totals are returned so degradation is visible.
- * Daily neuron exhaustion (3036) aborts the whole batch immediately so Groq
- * can run instead of burning every ladder rung per paragraph.
+ * Daily neuron exhaustion aborts the whole batch immediately instead of
+ * burning every ladder rung per paragraph.
  * Fast mode: primary model only; miss → passthrough source (no Gemma / m2m100). */
 async function callWorkersAI(
   ai: AiBinding | undefined,
@@ -666,21 +573,7 @@ async function callWorkersAI(
         throw err
       }
       if (s === null) {
-        // Quality: never silently pass a LONG source through as a translation
-        // (EN→KO row 4 left a full English paragraph in the Korean column with
-        // routes totaling 7/8 and degraded=false). Short labels / table cells
-        // may still pass through, counted as floor so degradation is visible.
-        const short = text.trim().length < 40
-        if (mode === 'fast' || short) {
-          out[i] = text
-          if (mode === 'quality' && text.trim()) {
-            quality.routes.floor++
-            quality.degraded = true
-          }
-        } else {
-          out[i] = ''
-          quality.degraded = true
-        }
+        out[i] = text
         if (!lastDetail) lastDetail = lastWorkersAiDetail ?? 'ladder_null'
         continue
       }
@@ -689,172 +582,19 @@ async function callWorkersAI(
   }
   await Promise.all(Array.from({ length: Math.min(AI_CONCURRENCY, texts.length) }, worker))
   if (quotaHit) return { ok: false, reason: 'quota_exhausted', detail: lastDetail ?? 'quota' }
-  // Fast: passthrough-only batches still count as ok (no Groq thrash).
+  // Fast: passthrough-only batches still count as ok.
   if (mode === 'fast') {
-    return withReview(texts, out, source, target, quality, mode)
+    return { ok: true, translations: out, quality }
   }
   const successes = quality.routes.primary + quality.routes.secondary + quality.routes.floor
   if (successes === 0 && texts.some((text) => text.trim())) {
     return { ok: false, reason: 'all_engines_failed', detail: lastDetail ?? lastWorkersAiDetail ?? 'ladder_empty' }
   }
-  // Any empty slot after the ladder = a denied silent passthrough.
-  const misses = texts.reduce((n, text, i) => n + (text.trim() && !(out[i] ?? '').trim() ? 1 : 0), 0)
-  if (misses > 0) {
-    return { ok: false, reason: 'all_engines_failed', detail: lastDetail ?? `ladder_miss_${misses}` }
-  }
   const nonEmpty = texts.filter((text) => text.trim()).length
   const maxFloor = Math.max(1, Math.floor(nonEmpty * 0.25))
   if (quality.routes.floor > maxFloor) return { ok: false, reason: 'engine_degraded', detail: 'floor_over_cap' }
   quality.degraded = quality.routes.floor > 0
-  return withReview(texts, out, source, target, quality, mode)
-}
-
-// ---------- Groq (off-platform failover when Workers AI is exhausted) ----------
-
-type GroqResult =
-  | { ok: true; translations: string[]; quality: EngineQuality }
-  | { ok: false; reason: string }
-
-function emptyGroqQuality(): EngineQuality {
-  return {
-    primaryModel: GROQ_MODEL,
-    secondaryModel: GROQ_MODEL,
-    routes: { primary: 0, secondary: 0, floor: 0 },
-    degraded: false,
-  }
-}
-
-/** Translate each paragraph via Groq chat completions. Missing key → skip. */
-async function callGroq(
-  key: string | undefined,
-  texts: string[],
-  source: Lang,
-  target: Lang,
-  mode: MtMode = 'quality',
-): Promise<GroqResult> {
-  if (!key) return { ok: false, reason: 'no_key' }
-  const apiKey = key
-  const out = new Array<string>(texts.length)
-  const quality = emptyGroqQuality()
-  let next = 0
-  let failReason = 'partial'
-  let httpStatus: number | undefined
-
-  async function worker() {
-    while (true) {
-      const i = next++
-      if (i >= texts.length) return
-      const text = texts[i]
-      if (!text.trim()) {
-        out[i] = ''
-        continue
-      }
-      const s = await callGroqParagraph(apiKey, text, source, target, mode)
-      if (s.ok === false) {
-        if (s.reason === 'http') {
-          failReason = 'http'
-          if (s.status) httpStatus = s.status
-        } else if (s.reason === 'timeout' && failReason === 'partial') failReason = 'timeout'
-        else if (s.reason === 'guard' && failReason === 'partial') failReason = 'guard'
-        // Same isolate policy as Workers AI: do not fail the whole batch for one
-        // bad paragraph (free-tier 429 / one guard miss). Empty success count still
-        // fails closed below (Quality only).
-        out[i] = text
-        continue
-      }
-      quality.routes.primary++
-      out[i] = s.text
-    }
-  }
-
-  await Promise.all(Array.from({ length: Math.min(GROQ_CONCURRENCY, texts.length) }, worker))
-  if (mode === 'fast') {
-    return withReview(texts, out, source, target, quality, mode)
-  }
-  if (quality.routes.primary === 0 && texts.some((text) => text.trim())) {
-    if (failReason === 'http' && httpStatus) return { ok: false, reason: `http_${httpStatus}` }
-    return { ok: false, reason: failReason }
-  }
-  return withReview(texts, out, source, target, quality, mode)
-}
-
-type GroqParagraphResult =
-  | { ok: true; text: string }
-  | { ok: false; reason: 'http' | 'timeout' | 'guard'; status?: number }
-
-async function callGroqParagraph(
-  key: string,
-  text: string,
-  source: Lang,
-  target: Lang,
-  mode: MtMode = 'quality',
-): Promise<GroqParagraphResult> {
-  const cap = Math.min(8192, Math.max(1024, text.length * 4))
-  let last: GroqParagraphResult = { ok: false, reason: 'http' }
-  for (const model of GROQ_MODELS) {
-    for (let attempt = 0; attempt < 3; attempt++) {
-      let res: Response
-      try {
-        res = await withTimeout(
-          fetch(GROQ_CHAT_URL, {
-            method: 'POST',
-            headers: {
-              authorization: `Bearer ${key}`,
-              'content-type': 'application/json',
-            },
-            body: JSON.stringify({
-              model,
-              messages: [
-                { role: 'system', content: buildSystemPrompt(source, target, text, mode) },
-                { role: 'user', content: text },
-              ],
-              temperature: 0,
-              max_tokens: cap,
-              ...(model.startsWith('openai/gpt-oss')
-                ? { reasoning_effort: 'low', include_reasoning: false }
-                : {}),
-            }),
-          }),
-          GROQ_ATTEMPT_MS,
-          'groq_attempt_timeout',
-        )
-      } catch {
-        last = { ok: false, reason: 'timeout' }
-        break
-      }
-      if (!res.ok) {
-        const status = res.status
-        await res.body?.cancel()
-        last = { ok: false, reason: 'http', status }
-        if (status === 429) {
-          await new Promise((r) => setTimeout(r, 1000 * (attempt + 1)))
-          continue
-        }
-        break
-      }
-      const data = (await res.json().catch(() => null)) as {
-        choices?: Array<{ message?: { content?: string }; finish_reason?: string }>
-      } | null
-      const choice = data?.choices?.[0]
-      if (choice?.finish_reason === 'length') {
-        last = { ok: false, reason: 'guard' }
-        break
-      }
-      const cleaned = stripModelArtifacts(choice?.message?.content)
-      if (!cleaned || looksLikeRefusal(cleaned, text)) {
-        last = { ok: false, reason: 'guard' }
-        break
-      }
-      if (mode === 'fast') return { ok: true, text: cleaned }
-      const repaired = applyFidelityRepairs(cleaned, text, target)
-      if (looksLikeCriticalFailure(repaired, text, source, target)) {
-        last = { ok: false, reason: 'guard' }
-        break
-      }
-      return { ok: true, text: repaired }
-    }
-  }
-  return last
+  return { ok: true, translations: out, quality }
 }
 
 /** Canonical Korean / Russian Bible edition names used in LLM instructions. */
@@ -925,13 +665,17 @@ async function callLLM(
     lastWorkersAiDetail = `${model.split('/').pop()}:truncated`
     return null
   }
-  const cleaned = stripModelArtifacts(choice?.message?.content ?? result?.response)
+  const cleaned = normalizeProtectedPlaceholders(stripModelArtifacts(choice?.message?.content ?? result?.response), text)
   if (!cleaned) {
     lastWorkersAiDetail = `${model.split('/').pop()}:empty`
     return null
   }
   if (looksLikeRefusal(cleaned, text)) {
     lastWorkersAiDetail = `${model.split('/').pop()}:refusal`
+    return null
+  }
+  if (translationFidelityFailures(text, cleaned, source, target).length) {
+    lastWorkersAiDetail = `${model.split('/').pop()}:preservation_guard`
     return null
   }
   if (mode === 'fast') return cleaned
@@ -973,6 +717,8 @@ async function callM2M100(
       if (isWorkersAiQuotaError(err)) throw new WorkersAiQuotaError(err instanceof Error ? err.message : String(err))
       continue
     }
+    out = normalizeProtectedPlaceholders(out, text)
+    if (translationFidelityFailures(text, out, source, target).length) return null
     const repaired = applyFidelityRepairs(out, text, target)
     if (looksLikeFloorFailure(repaired, text, source, target)) return null
     return repaired

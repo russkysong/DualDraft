@@ -5,7 +5,7 @@ Use in `03-verify` when the task touched layout or typography.
 | Check | Pass condition |
 |-------|----------------|
 | Spec first | `shared/format-spec.md` updated before code (or N/A) |
-| Grid | Column widths match spec (`source | spacer | translation` unless spec changed) |
+| Grid | Column widths match spec (`5002 \| 256 \| 4999` unless spec changed) |
 | Fonts | Each language uses spec font + size in `langs.ts` |
 | Rows | One `SourceBlock` → one outer table row in `bilingual.ts` |
 | Markers | Strip/reattach unchanged unless task explicitly changed markers |
