@@ -46,6 +46,6 @@
     "pdfjs-dist": "^6.3.289"
   },
   "overrides": {
-    "sharp": "0.35.4"
+    "sharp": "0.35.5"
   }
 }
