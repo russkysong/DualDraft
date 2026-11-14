@@ -261,3 +261,42 @@ test('timing-safe compare matches only exact equal-length tokens', () => {
   assert.equal(timingSafeEqual('s3cret-token', 's3cret-tok'), false)
   assert.equal(timingSafeEqual('', ''), true)
 })
+
+function countingAi() {
+  const calls = { llm: 0, floor: 0 }
+  const AI = {
+    async run(model: string) {
+      if (model.includes('m2m100')) {
+        calls.floor++
+        return { translated_text: 'Иди сюда сейчас.' }
+      }
+      calls.llm++
+      // Both chat models truncate, which sends the paragraph down the ladder.
+      return { choices: [{ message: { content: 'x' }, finish_reason: 'length' }] }
+    },
+  }
+  return { calls, AI }
+}
+
+function sentencesRequest(count: number, ip: string) {
+  return new Request('https://dualdraft.test/api/translate', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+    body: JSON.stringify({
+      texts: [Array.from({ length: count }, () => 'Come here now.').join(' ')],
+      source: 'en',
+      target: 'ru',
+    }),
+  })
+}
+
+test('one request cannot fan out into an AI call per sentence', async () => {
+  const many = countingAi()
+  await onRequestPost({ request: sentencesRequest(1500, '203.0.113.21'), env: { AI: many.AI } } as never)
+  assert.ok(many.calls.llm + many.calls.floor <= 4, `AI calls: ${JSON.stringify(many.calls)}`)
+
+  // A paragraph within the budget still gets the per-sentence ladder.
+  const few = countingAi()
+  await onRequestPost({ request: sentencesRequest(10, '203.0.113.22'), env: { AI: few.AI } } as never)
+  assert.ok(few.calls.floor >= 10, `AI calls: ${JSON.stringify(few.calls)}`)
+})

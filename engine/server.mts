@@ -40,6 +40,9 @@ const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(
 const OLLAMA_MODEL = process.env.DUALDRAFT_OLLAMA_MODEL || 'dualdraft-mt'
 const MAX_TEXTS = 8
 const MAX_TOTAL_CHARS = 25_000
+/** Same pre-parse byte cap as the hosted proxy: widest UTF-8 expansion plus
+ * JSON overhead. Larger bodies are refused before they are buffered. */
+export const MAX_BODY_BYTES = MAX_TOTAL_CHARS * 4 + 4096
 /** A short clause finishes in a few dozen tokens. Two tokens per source
  * character covers a denser translation; the ceiling stops a ramble well
  * inside the per-paragraph abort. */
@@ -190,8 +193,25 @@ async function placeLocalGroup(
   }
 }
 
+/** Browser origins allowed to call this engine: the downloaded file:// app
+ * (`Origin: null`) and loopback pages — the only places the app offers Local
+ * (see `allowsLocalEngine` in src/app-environment.ts). A request with no
+ * Origin header is a non-browser client on this machine. Any other website
+ * is refused, so a page the user happens to have open cannot drive the model. */
+export function isAllowedOrigin(origin: string | undefined): boolean {
+  if (origin === undefined || origin === 'null') return true
+  try {
+    const u = new URL(origin)
+    return (
+      (u.protocol === 'http:' || u.protocol === 'https:') &&
+      ['localhost', '127.0.0.1', '[::1]'].includes(u.hostname)
+    )
+  } catch {
+    return false
+  }
+}
+
 const CORS = {
-  'access-control-allow-origin': '*',
   'access-control-allow-methods': 'POST, OPTIONS',
   'access-control-allow-headers': 'content-type, x-dd-unlock',
   'access-control-max-age': '86400',
@@ -289,9 +309,18 @@ async function ollamaTranslateGroup(
   return split.map((piece, index) => acceptTranslation(piece, parts[index], source, target, mode))
 }
 
+class BodyTooLarge extends Error {}
+
 async function readBody(req: http.IncomingMessage): Promise<string> {
+  if (Number(req.headers['content-length']) > MAX_BODY_BYTES) throw new BodyTooLarge()
   const chunks: Buffer[] = []
-  for await (const chunk of req) chunks.push(Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk))
+  let bytes = 0
+  for await (const chunk of req) {
+    const buf = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk)
+    bytes += buf.length
+    if (bytes > MAX_BODY_BYTES) throw new BodyTooLarge()
+    chunks.push(buf)
+  }
   return Buffer.concat(chunks).toString('utf8')
 }
 
@@ -511,7 +540,18 @@ async function nmtHealthPayload(): Promise<Record<string, unknown>> {
   }
 }
 
-const server = http.createServer(async (req, res) => {
+export const server = http.createServer(async (req, res) => {
+  const origin = req.headers.origin
+  if (!isAllowedOrigin(origin)) {
+    res.writeHead(403, { 'content-type': 'application/json; charset=utf-8' })
+    res.end(JSON.stringify({ error: { code: 'origin_not_allowed', message: 'This origin may not call the local engine.' } }))
+    return
+  }
+  if (origin !== undefined) {
+    res.setHeader('access-control-allow-origin', origin)
+    res.setHeader('vary', 'Origin')
+  }
+
   if (req.method === 'OPTIONS') {
     res.writeHead(204, CORS)
     res.end()
@@ -545,7 +585,14 @@ const server = http.createServer(async (req, res) => {
   let body: unknown
   try {
     body = JSON.parse(await readBody(req))
-  } catch {
+  } catch (err) {
+    if (err instanceof BodyTooLarge) {
+      // Stop reading: the rest of an oversized upload is never buffered.
+      res.once('finish', () => req.destroy())
+      res.setHeader('connection', 'close')
+      json(res, 413, { error: { code: 'payload_too_large', message: 'Request body is too large.' } })
+      return
+    }
     json(res, 400, { error: { code: 'invalid_json', message: 'Request body must be JSON.' } })
     return
   }

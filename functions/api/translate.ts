@@ -130,8 +130,8 @@ const LANG_CODES: Record<Lang, { deeplSource: string; deeplTarget: string; iso: 
   jp: { deeplSource: 'JA', deeplTarget: 'JA', iso: 'ja' },
 }
 
-// Client and server both stop at 8. Worst owner fallback: 2 KV operations,
-// 1 DeepL request, and 8 × 3 AI attempts = 27, safely below the Free-plan 50.
+// Client and server both stop at 8. AI calls per request are bounded by this
+// and by MAX_SENTENCE_UNITS_PER_REQUEST (the sentence-unit ladder below).
 const MAX_TEXTS = 8
 const MAX_TOTAL_CHARS = 25_000
 // Hard byte cap on the raw request body, rejected before JSON parsing so a
@@ -170,6 +170,11 @@ export const AI_ATTEMPT_MS = {
 
 /** Whole-paragraph floor is a poor fit above this; sentence units run first. */
 const SENTENCE_SPLIT_MIN_CHARS = 120
+/** Sentence units one request may spend across all its paragraphs. Each unit
+ * costs up to 3 AI calls, so without a cap one long many-sentence text fans
+ * out to thousands of calls behind a single rate-limited request. A paragraph
+ * that does not fit the remaining budget skips to the whole-paragraph floor. */
+export const MAX_SENTENCE_UNITS_PER_REQUEST = 24
 /** Per-sentence m2m100 wait; whole-paragraph floor keeps AI_ATTEMPT_MS.floor. */
 const SENTENCE_UNIT_FLOOR_MS = 8_000
 /** Per-sentence primary wait after a unit floor miss. */
@@ -510,6 +515,7 @@ async function callWorkersAI(
   const quality = emptyEngineQuality()
   let next = 0
   let quotaHit = false
+  let unitBudget = MAX_SENTENCE_UNITS_PER_REQUEST
   let lastDetail: string | undefined
   async function worker() {
     while (true) {
@@ -534,7 +540,8 @@ async function callWorkersAI(
             text.length >= SENTENCE_SPLIT_MIN_CHARS && !looksLikeBibleOrVerse(text)
               ? splitSentenceUnits(text)
               : []
-          if (units.length >= 2) {
+          if (units.length >= 2 && units.length <= unitBudget) {
+            unitBudget -= units.length
             const pieces: string[] = []
             let ok = true
             const unitFloorMs = Math.min(AI_ATTEMPT_MS.floor, SENTENCE_UNIT_FLOOR_MS)
