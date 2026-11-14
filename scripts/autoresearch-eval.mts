@@ -115,7 +115,13 @@ async function corpusPenalties(): Promise<number> {
       p += 20
     } catch (e) {
       const msg = (e as Error).message ?? ''
-      if (!/too many pages/i.test(msg) && !/too long/i.test(msg) && !/scanned/i.test(msg)) p += 20
+      if (
+        !/too many pages/i.test(msg) &&
+        !/limited to \d+ PDF pages/i.test(msg) &&
+        !/too long/i.test(msg) &&
+        !/scanned/i.test(msg)
+      )
+        p += 20
     }
   }
 

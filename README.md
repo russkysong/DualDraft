@@ -202,6 +202,5 @@ files from a private rules repo at build time (`scripts/pull-rules.sh`,
 `npm run build:site:full`). The downloadable single-file HTML is produced by a
 full (overlay) build and ships from the hosted site, not from this tree.
 
-Third-party dependencies and the TransLens-ported `src/term-compliance.ts`
-remain under their own licenses; see [NOTICE](NOTICE) and
+Third-party dependencies remain under their own licenses; see [NOTICE](NOTICE) and
 [LICENSES/Apache-2.0.txt](LICENSES/Apache-2.0.txt).

@@ -3,11 +3,6 @@ Copyright (c) 2026 russkysong
 
 This product includes software developed by russkysong.
 
-src/term-compliance.ts and its test were ported from TransLens
-(https://codeberg.org/russkysong/translens) under the Apache License,
-Version 2.0. The original work is Copyright of its authors. A copy of
-the Apache License is in LICENSES/Apache-2.0.txt.
-
 This product also uses the following third-party components:
 
 - pdfjs-dist, licensed under the Apache License, Version 2.0
