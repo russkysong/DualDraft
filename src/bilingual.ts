@@ -24,6 +24,7 @@ import {
 } from 'docx'
 import type { Align, Run, SourceBlock } from './document-extract'
 import { LANGS, type Lang, type LangPair } from './langs'
+import type { IndentationMode } from './indentation'
 
 // Generic even two-column grid (not the hosted product format).
 const COL_SOURCE = 5400
@@ -295,6 +296,8 @@ export function buildBilingualDoc(
   blocks: SourceBlock[],
   pair: LangPair,
   translations?: SourceBlock[],
+  // Accepted for call compatibility; the public example format ignores it.
+  _indentation: IndentationMode = 'original',
 ): Promise<Blob> {
   const tgt = translations ?? emptyMirror(blocks)
   assertSameShape(blocks, tgt)

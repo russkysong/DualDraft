@@ -39,6 +39,7 @@
     // ---- action callbacks ----
     lastDownloadName,
     onTranslate,
+    onDownload,
     onPreview,
     onSkeleton,
     onCancel,
@@ -48,7 +49,6 @@
     pauseReason = null,
     onResume,
     floorUsed,
-    reviewFlagged = 0,
     onOutputBase,
     outputFormat = 'docx',
     outputKind = 'translation',
@@ -83,6 +83,7 @@
     sparkPath: (series: number[], w: number, h: number) => string
     lastDownloadName: string | null
     onTranslate: () => void
+    onDownload?: () => void
     onPreview: () => void
     onSkeleton: () => void
     onCancel: () => void
@@ -93,14 +94,12 @@
     pauseReason?: 'offline' | 'engine' | null
     onResume: () => void
     floorUsed: boolean
-    /** Rows the meaning-flip check flagged (advisory, never a reject). */
-    reviewFlagged?: number
     onOutputBase: (value: string) => void
     /** Extension shown next to the editable base name. */
     outputFormat?: 'docx' | 'html'
     /** Translation vs Fast download kind (skeleton uses its own action). */
     outputKind?: 'translation' | 'fast' | 'skeleton'
-    /** Multi-file lanes hide Preview (not wired per-lane). */
+    /** Offline multi-file lanes show Preview sample before full translate. */
     showPreview?: boolean
     /** Multi-file can still generate a skeleton .docx offline. */
     showSkeleton?: boolean
@@ -139,15 +138,15 @@
     Emergency translation model used for some rows. Review those rows carefully.
   </p>
 {/if}
-{#if reviewFlagged > 0}
-  <p class="quality-warning" role="status">
-    Meaning check: {reviewFlagged} {reviewFlagged === 1 ? 'row' : 'rows'} may have changed meaning (negation, number, currency or limit).
-  </p>
-{/if}
 
-<!-- Once a run completes, the action row collapses entirely: the
-     "Download started" panel (in the parent) is the confirmation, and "change
-     file" in the strip above is the single way forward. No duplicate buttons. -->
+{#if jobPhase === 'complete' && lastDownloadName}
+  <section class="completion-receipt" aria-label="Completed document">
+    <h2>Draft ready</h2>
+    <p role="status">Download started. {lastDownloadName}</p>
+    <p>Check your browser’s Downloads. You can download another copy without translating again.</p>
+    {#if onDownload}<button class="primary" onclick={onDownload}>Download again</button>{/if}
+  </section>
+{/if}
 {#if jobPhase !== 'review' && jobPhase !== 'building' && !(jobPhase === 'complete' && lastDownloadName)}
 <div class="actions">
   {#if paused}
@@ -163,9 +162,9 @@
         </svg>
       </span>
       <span class="paused-label">
-        {pauseReason === 'engine'
+        {job.error ?? (pauseReason === 'engine'
           ? 'Translation engine paused.'
-          : 'Connection lost — paused.'}
+          : 'Connection lost — paused.')}
       </span>
       <span class="paused-rows">{job.translated.size > 0 ? `${job.translated.size} row${job.translated.size === 1 ? '' : 's'} saved.` : ''}</span>
     </div>
@@ -434,6 +433,9 @@
 {/if}
 
 <style>
+  .completion-receipt { margin-top: var(--sp-4); padding-top: var(--sp-4); border-top: 1px solid var(--border); }
+  .completion-receipt h2 { margin: 0 0 var(--sp-2); font: 600 var(--fs-h2)/1.3 var(--serif); }
+  .completion-receipt p { margin: 0 0 var(--sp-3); color: var(--text-muted); font-size: var(--fs-sm); overflow-wrap: anywhere; }
   /* ---------- shared primitives the moved markup depends on ----------
      Duplicated from App.svelte's scoped block because Svelte <style> is
      component-scoped: the action row and cancel button render here, so they
@@ -533,9 +535,12 @@
     display: flex;
     align-items: stretch;
     max-width: 34rem;
+    min-width: 0;
+    width: 100%;
   }
   .output-name input {
     min-width: 0;
+    min-height: var(--control-height);
     flex: 1 1 auto;
     padding: 0.58rem 0.7rem;
     border: 1px solid var(--border-strong);
@@ -913,6 +918,7 @@
 
   .lc-copy {
     all: unset;
+    box-sizing: border-box;
     cursor: pointer;
     align-self: start;
     font-family: var(--mono);
@@ -923,7 +929,8 @@
     background: var(--bg-alt);
     border: 1px solid var(--border);
     text-align: center;
-    min-width: 52px;
+    min-width: 0;
+    width: 100%;
     transition: color var(--dur-fast), border-color var(--dur-fast), background var(--dur-fast);
   }
   .lc-copy:hover {
@@ -997,6 +1004,9 @@
       padding-top: 0.4rem;
       margin-top: 0.4rem;
     }
+    .paused-banner { flex-wrap: wrap; align-items: flex-start; }
+    .paused-label { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+    .paused-rows { flex-basis: 100%; padding-inline-start: 1.4rem; }
   }
 
   /* ---------- paused state ---------- */
@@ -1024,5 +1034,9 @@
    * accent top rule and spinner — just a calm rows-saved view. */
   .paused-center {
     border-top: 1px solid var(--border);
+  }
+  @media (pointer: coarse) {
+    .lc-row { grid-template-columns: var(--control-height) minmax(0, 1fr) 52px; }
+    .lc-row-toggle, .lc-copy { min-height: var(--control-height); }
   }
 </style>

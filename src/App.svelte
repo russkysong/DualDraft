@@ -1,16 +1,16 @@
 <script lang="ts">
   import type { SourceBlock } from './document-extract'
-  import { LANGS, LANG_IDS, detectLang, pairLabel, resolvePair, type Lang, type LangPair } from './langs'
+  import { LANGS, LANG_IDS, detectLang, pairLabel, type Lang, type LangPair } from './langs'
   import { detectExt, formatBytes, validateImportFile, validateImportFileCount, type Ext } from './file-meta'
   import { assertHwpxSectionBudget, assertZipBudget } from './import-limits'
-  import { createQueue, MAX_CONCURRENT, type Job, type JobStatus } from './jobs'
+  import { createQueue, countTranslatables, MAX_CONCURRENT, type Job, type JobStatus } from './jobs'
   import { initialOutputBase, outputFileName, translationOutputKind, type OutputFormat } from './output-name'
   import { JobController } from './job-controller.svelte'
   import { displayProgressPct, resolveEtaMs, throughputPerMinute } from './progress-timing'
   import FileLane from './FileLane.svelte'
   import JobDetail from './JobDetail.svelte'
   import ReviewWorkspace from './ReviewWorkspace.svelte'
-  import { cloneBlocks } from './review-model'
+  import { cloneBlocks, isBlockEdited } from './review-model'
   import {
     clearReviewRecovery,
     loadReviewRecovery,
@@ -51,6 +51,7 @@
   } from './storage'
   import { setSizeEntitlement, sizeEntitlementFor, maxImportBytes, maxPdfPages } from './size-tiers'
   import { allowsLocalEngine, availableEngine } from './app-environment'
+  import type { IndentationMode } from './indentation'
 
   migrateLegacyStorage()
   // Owner unlock: visiting /app/#unlock=<token> once routes this browser's
@@ -90,6 +91,7 @@
   let currentFile = $state<File | null>(null)
   let outputBase = $state('')
   let outputFormat = $state<OutputFormat>('docx')
+  let indentation = $state<IndentationMode>('original')
   let detected = $state<Lang | null>(null)
   let blocks = $state<SourceBlock[]>([])
   let dragging = $state(false)
@@ -190,6 +192,7 @@
       fileName,
       outputBase,
       mtMode: mtModeChoice,
+      indentation,
       pair,
       sourceBlocks: blocks,
       draftBlocks,
@@ -212,6 +215,7 @@
 
   function updateReviewBlocks(next: SourceBlock[]) {
     reviewBlocks = next
+    lastDownloadName = null
     queueRecovery(next)
   }
 
@@ -240,6 +244,7 @@
     currentFile = null
     outputBase = record.outputBase
     mtModeChoice = record.mtMode ?? 'quality'
+    indentation = record.indentation ?? 'original'
     setMtModeRoute(mtModeChoice)
     detected = record.pair.source
     sourceChoice = record.pair.source
@@ -297,8 +302,8 @@
    * rich live values JobDetail renders (progress, timing, live rows) still flow
    * as separate props from the state below — this only labels the phase. */
   let jobStatus = $derived.by((): JobStatus => {
-    if (error) return 'error'
     if (paused) return 'paused-offline'
+    if (error) return 'error'
     if (translating) return 'translating'
     if (jobPhase === 'complete') return 'done'
     if (blocks.length > 0) return 'ready'
@@ -394,23 +399,23 @@
   let engineUsed = $state<EngineId | null>(null)
   let fallbackInfo = $state<EngineFallback | null>(null)
   let floorUsed = $state(false)
-  let reviewFlagged = $state(0)
+  let experimentalNmt = $state(false)
   function noteEngine(engine: EngineId, fallback?: EngineFallback, quality?: EngineQuality) {
     engineUsed = engine
     if (fallback) fallbackInfo = fallback
     if (quality?.degraded) floorUsed = true
-    if (quality?.review?.flagged) reviewFlagged += quality.review.flagged
+    experimentalNmt = !!quality?.experimental
   }
   /** Engine label for the progress header. DeepL on the owner's unlocked
-   * path; Groq as backup when Cloudflare AI fails/degrades; otherwise Cloudflare AI. */
+   * path; Cloudflare AI for public translation and DeepL fallback. */
   let engineLabel = $derived.by((): string =>
     engineUsed === 'deepl'
       ? 'DeepL'
-      : engineUsed === 'groq'
-        ? 'Groq (backup)'
-        : engineUsed === 'local'
-          ? 'Local (Ollama)'
-          : 'Cloudflare AI',
+      : engineUsed === 'local'
+        ? experimentalNmt
+          ? 'Local experimental EN→KR (draft)'
+          : 'Local'
+        : 'Cloudflare AI',
   )
 
   // ---------- Interactive loading-center derived stats ----------
@@ -553,7 +558,7 @@
     translations?: SourceBlock[],
   ): Promise<Blob> {
     const { buildBilingualDoc } = await import('./bilingual')
-    return buildBilingualDoc(sourceBlocks, sourcePair, translations)
+    return buildBilingualDoc(sourceBlocks, sourcePair, translations, indentation)
   }
 
   /** Build the chosen output format. HTML is a self-contained string blob;
@@ -566,7 +571,7 @@
   ): Promise<Blob> {
     if (format === 'html') {
       const { buildBilingualHtml } = await import('./bilingual-html')
-      return new Blob([buildBilingualHtml(sourceBlocks, sourcePair, translations)], { type: 'text/html' })
+      return new Blob([buildBilingualHtml(sourceBlocks, sourcePair, translations, indentation)], { type: 'text/html' })
     }
     return buildBilingualDocx(sourceBlocks, sourcePair, translations)
   }
@@ -713,6 +718,10 @@
 
   /** Clear the loaded doc and return to the drop-zone (empty) state. */
   function resetDoc() {
+    const hasReviewWork = reviewBlocks && originalReviewBlocks && (
+      reviewedBlocks.size > 0 || reviewBlocks.some((block, i) => isBlockEdited(block, originalReviewBlocks![i]))
+    )
+    if (hasReviewWork && !confirm('Start a new document? This will discard your current review and its temporary recovery copy. Download your draft first if you want to keep it.')) return
     fileName = null
     currentFile = null
     outputBase = ''
@@ -735,7 +744,7 @@
     engineUsed = null
     fallbackInfo = null
     floorUsed = false
-    reviewFlagged = 0
+    experimentalNmt = false
     jobPhase = null
     lastDownloadName = null
     thumbUrl = null
@@ -798,7 +807,7 @@
       paused = false
       pauseReason = null
       floorUsed = false
-      reviewFlagged = 0
+      experimentalNmt = false
     } else {
       paused = false
       pauseReason = null
@@ -864,7 +873,7 @@
         // Keep partial progress; Resume continues from the translated map.
         paused = true
         pauseReason = 'engine'
-        error = null
+        error = err.message
       } else if (err.name === 'AbortError' && paused) {
         // Abort was triggered by the offline event handler — already set paused.
         // Nothing extra to do here.
@@ -886,8 +895,9 @@
 
   /** Build and download the .docx from the review-step blocks. */
   async function downloadReviewed() {
-    if (!reviewBlocks) return
+    if (!reviewBlocks || jobPhase === 'building') return
     error = null
+    lastDownloadName = null
     jobPhase = 'building'
     try {
       const blob = await buildOutputBlob(blocks, pair, reviewBlocks)
@@ -900,7 +910,7 @@
       pendingRecovery = null
       void clearReviewRecovery()
       lastDownloadName = outName
-      jobPhase = 'complete'
+      jobPhase = 'review'
     } catch (e) {
       error = `Failed to generate: ${errMessage(e)}`
       jobPhase = 'review'
@@ -920,13 +930,17 @@
    * sample. Paragraph-only: preview is a sanity check on tone & direction
    * before committing to a full-doc run, and short table cells wouldn't
    * tell the reviewer much on that front. */
-  function pickPreviewSample(): string[] {
-    const paragraphs = blocks
+  function pickPreviewSampleFromBlocks(bs: SourceBlock[]): string[] {
+    const paragraphs = bs
       .filter((b): b is { kind: 'paragraph'; text: string } => b.kind === 'paragraph')
       .map((b) => b.text)
     const substantive = paragraphs.filter((p) => p.length >= PREVIEW_MIN_CHARS)
     const source = substantive.length >= PREVIEW_COUNT ? substantive : paragraphs
     return source.slice(0, PREVIEW_COUNT)
+  }
+
+  function pickPreviewSample(): string[] {
+    return pickPreviewSampleFromBlocks(blocks)
   }
 
   /** Shared completion sampling for full translate and preview — same window
@@ -1113,29 +1127,24 @@
     return extractParagraphsFromPdf(buf, onPage, signal)
   }
 
-  /** Total flat units (paragraphs + every table cell) for a block set — used
-   * for the proof-card row count. Loading-bar totals use engine work only
-   * (`countTranslationWork`), which excludes empty/marker passthroughs. */
-  function countTranslatables(bs: SourceBlock[]): number {
-    return bs.reduce(
-      (n, b) => n + (b.kind === 'paragraph' ? 1 : b.rows.reduce((m, r) => m + r.length, 0)),
-      0,
-    )
-  }
-
   /** Engine-work total for multi-file progress (same basis as single-doc). */
   function countJobWork(bs: SourceBlock[]): number {
     return countTranslationWork(collectBlockTranslatables(bs))
   }
 
   /** Parse one file into its job: blocks + thumbnail + detected pair, status
-   * parsing → ready (or error). Then enqueue it for translation. */
+   * parsing → ready (or error). Does not auto-start translation — the user
+   * previews or translates from the expanded lane. */
   /** id → abort handle for a lane's in-flight parse, so removing a lane
    * actually stops its PDF extraction instead of letting it run to the end. */
   const parseAborters = new Map<string, AbortController>()
-  /** id → abort handle for a lane's in-flight translation. Cancel and remove
-   * both abort this so the proxy stops receiving batches for a dead lane. */
+  /** id → abort handle for a lane's in-flight translation or preview. Cancel
+   * and remove both abort this so the proxy stops receiving batches for a dead lane. */
   const translateAborters = new Map<string, AbortController>()
+  /** Lanes currently running a Preview sample (status stays `ready`). */
+  let previewingIds = $state(new Set<string>())
+  /** Last successful Preview sample rows per lane (shown until dismissed or full translate). */
+  let jobPreviews = $state(new Map<string, Array<{ source: string; translation: string }>>())
 
   async function parseAndQueue(id: string, file: File, ext: Ext) {
     const parseAb = new AbortController()
@@ -1161,12 +1170,11 @@
       const c = jobCtrls.get(id)
       if (c) c.progress = null
       const sample = flattenBlockText(blocks).join(' ')
-      // Respect the From/To picks (F9): the file path used to hard-code en→kr.
-      const jobPair: LangPair = resolvePair(sourceChoice, detectLang(sample), targetChoice)
+      const src = detectLang(sample) ?? 'kr'
+      const jobPair: LangPair = { source: src, target: src === 'en' ? 'kr' : 'en' }
       const total = countTranslatables(blocks)
       if (!getJob(id)) return // removed mid-parse
       patchJob(id, { blocks, pair: jobPair, status: 'ready', progress: { done: 0, total } })
-      enqueue(id)
     } catch (e) {
       // AbortError only fires when the lane was removed — getJob is falsy then.
       if (getJob(id)) patchJob(id, { status: 'error', error: `Failed to read file: ${errMessage(e)}` })
@@ -1219,6 +1227,8 @@
         },
         acc,
       )
+      // onItem excludes passthroughs; keep the complete result for lossless re-downloads.
+      collectBlockTranslatables(translatedBlocks).forEach((translation, index) => acc.set(index, translation))
       ctrl.progress = { done: workTotal, total: workTotal }
       const blob = await buildOutputBlob(blocks, pair, translatedBlocks)
       const outName = outputFileName(live.outputBase, pair, translationOutputKind(mtModeChoice), outputFormat)
@@ -1238,7 +1248,7 @@
           err.reason === 'service_capacity' ||
           err.reason === 'rate_limited')
       ) {
-        patchJob(id, { status: 'paused-offline' })
+        patchJob(id, { status: 'paused-offline', error: err.message })
       } else if (err.name === 'AbortError') {
         patchJob(id, { status: 'error', error: 'Translation cancelled.' })
       } else {
@@ -1329,16 +1339,106 @@
     if (c) c.dispose()
     jobCtrls.delete(id)
     inFlight.delete(id)
+    if (previewingIds.has(id)) {
+      const next = new Set(previewingIds)
+      next.delete(id)
+      previewingIds = next
+    }
+    if (jobPreviews.has(id)) {
+      const next = new Map(jobPreviews)
+      next.delete(id)
+      jobPreviews = next
+    }
     jobs = jobs.filter((j) => j.id !== id)
   }
 
-  /** Cancel an in-flight lane translation. Leaves the lane in place with a
-   * "Translation cancelled." error so Retry can re-enqueue; does not remove
-   * already-translated rows (Retry continues from the accumulator). */
+  /** Cancel an in-flight lane translation or preview. Full translate leaves the
+   * lane in place with "Translation cancelled." so Retry can re-enqueue; preview
+   * stays `ready` and surfaces a soft message via job.error. */
   function cancelJob(id: string) {
     const j = getJob(id)
-    if (!j || j.status !== 'translating') return
+    if (!j) return
+    if (j.status !== 'translating' && !previewingIds.has(id)) return
     translateAborters.get(id)?.abort()
+  }
+
+  /** Full-document translate for a ready (or failed) lane — used by Translate
+   * document after optional Preview. */
+  function startJob(id: string) {
+    const j = getJob(id)
+    if (!j || (j.status !== 'ready' && j.status !== 'error')) return
+    if (previewingIds.has(id)) {
+      translateAborters.get(id)?.abort()
+    }
+    if (j.status === 'error') patchJob(id, { status: 'ready', error: null })
+    else if (j.error) patchJob(id, { error: null })
+    const next = new Map(jobPreviews)
+    next.delete(id)
+    jobPreviews = next
+    enqueue(id)
+  }
+
+  /** Sample the first preview paragraphs for one lane without committing the
+   * full document. Status stays `ready` so the user can still Translate. */
+  async function previewJob(id: string) {
+    const j = getJob(id)
+    if (!j?.blocks || !j.pair) return
+    if (j.status === 'translating' || j.status === 'parsing' || previewingIds.has(id) || inFlight.has(id)) return
+    expandedId = id
+    const sample = pickPreviewSampleFromBlocks(j.blocks)
+    if (sample.length === 0) {
+      patchJob(id, { error: 'Nothing substantive to preview — this document is tables-only or very short.' })
+      return
+    }
+    patchJob(id, { error: null })
+    const cleared = new Map(jobPreviews)
+    cleared.delete(id)
+    jobPreviews = cleared
+    const nextIds = new Set(previewingIds)
+    nextIds.add(id)
+    previewingIds = nextIds
+
+    const ctrl = ctrlFor(id)
+    const workTotal = countTranslationWork(sample)
+    ctrl.startRun(workTotal, 0, false)
+    const ab = new AbortController()
+    translateAborters.set(id, ab)
+    try {
+      const translations = await translateParagraphs(sample, {
+        pair: j.pair,
+        signal: ab.signal,
+        onEngine: (engine, _fallback, quality) => ctrl.noteEngine(engine, quality),
+        onProgress: (done, total) => ctrl.noteProgress(Math.min(done, total), total),
+        onItem: (info) => ctrl.noteItem(info),
+      })
+      if (!getJob(id)) return
+      const rows = sample.map((source, i) => ({ source, translation: translations[i] ?? '' }))
+      const next = new Map(jobPreviews)
+      next.set(id, rows)
+      jobPreviews = next
+    } catch (e) {
+      if (!getJob(id)) return
+      const err = e as Error
+      patchJob(id, {
+        error: err.name === 'AbortError' ? 'Preview cancelled.' : `Preview failed: ${errMessage(e)}`,
+      })
+    } finally {
+      ctrl.endRun()
+      ctrl.progress = null
+      translateAborters.delete(id)
+      if (previewingIds.has(id)) {
+        const next = new Set(previewingIds)
+        next.delete(id)
+        previewingIds = next
+      }
+    }
+  }
+
+  function clearJobPreview(id: string) {
+    if (!jobPreviews.has(id)) return
+    const next = new Map(jobPreviews)
+    next.delete(id)
+    jobPreviews = next
   }
 
   /** Skeleton-only for one lane: bilingual .docx with an empty translation
@@ -1419,48 +1519,20 @@
 
 {#snippet translationSettings()}
   <details class="translation-settings">
-    <summary>Translation settings <span>· {MULTI_FILE ? `${sourceChoice === 'auto' ? 'Auto' : LANGS[sourceChoice].label} → ${LANGS[targetChoice].label} · ` : ''}{mtModeChoice === 'fast' ? 'Fast' : 'Quality'}</span></summary>
+    <summary>Translation settings <span>· {mtModeChoice === 'fast' ? 'Fast' : 'Quality'}</span></summary>
     <div class="settings-body">
-      {#if MULTI_FILE}
-        <!-- F9: the downloadable (multi-file) build had no From/To picker. Same
-             language list and saved keys (dualdraft.sourceLang / targetLang)
-             that resolvePair reads when a file is parsed. -->
-        <div class="pair-selects" role="group" aria-label="Languages">
-          <label class="pair-select">
-            <span class="pair-label">From</span>
-            <select
-              value={sourceChoice}
-              onchange={(e) => setSourceChoice((e.currentTarget as HTMLSelectElement).value as SourceChoice)}
-              disabled={configurationLocked}
-            >
-              <option value="auto">Auto-detect</option>
-              {#each LANG_IDS as id (id)}
-                <option value={id}>{LANGS[id].label === LANGS[id].nativeLabel ? LANGS[id].label : `${LANGS[id].label} · ${LANGS[id].nativeLabel}`}</option>
-              {/each}
-            </select>
-          </label>
-          <span class="pair-arrow" aria-hidden="true">→</span>
-          <label class="pair-select">
-            <span class="pair-label">To</span>
-            <select
-              value={targetChoice}
-              onchange={(e) => setTargetChoice((e.currentTarget as HTMLSelectElement).value as Lang)}
-              disabled={configurationLocked}
-            >
-              {#each LANG_IDS as id (id)}
-                <option value={id}>{LANGS[id].label === LANGS[id].nativeLabel ? LANGS[id].label : `${LANGS[id].label} · ${LANGS[id].nativeLabel}`}</option>
-              {/each}
-            </select>
-          </label>
-        </div>
-        <p>Applies to files you add next. If the detected source matches To, English goes to Korean and other languages go to English.</p>
-      {/if}
       <div class="mode-options" role="group" aria-label="Translation mode">
         <button aria-pressed={mtModeChoice === 'quality'} disabled={configurationLocked} onclick={() => selectMtMode('quality')}>Quality</button>
         <button aria-pressed={mtModeChoice === 'fast'} disabled={configurationLocked} onclick={() => selectMtMode('fast')}>Fast</button>
       </div>
       <p>{mtModeChoice === 'quality' ? 'More thorough translation checks. Recommended for documents you plan to share.' : 'A quicker first draft with fewer checks. Some text may remain untranslated; review carefully.'}</p>
-      {#if configurationLocked}<p>Settings are fixed for this document while work is in progress or a draft is ready for review. Change the file to start again.</p>{/if}
+      <label class="indentation-setting"><span>Indentation</span>
+        <select bind:value={indentation} disabled={translating || previewing || generating || jobPhase === 'building' || previewingIds.size > 0 || jobs.some((job) => job.status === 'translating')}>
+          <option value="original">Compact (max one level)</option>
+          <option value="none">No indentation</option>
+        </select>
+      </label>
+      {#if configurationLocked}<p>Translation settings are fixed for this document while work is in progress or a draft is ready for review. Change the file to start again.</p>{/if}
       {#if !MULTI_FILE && fileName && blocks.length > 0 && !reviewBlocks && !paused}
         <div class="template-option">
           <button class="quiet" onclick={generateSkeleton} disabled={configurationLocked}>{generating ? 'Building template…' : 'Download blank template'}</button>
@@ -1471,7 +1543,7 @@
   </details>
 {/snippet}
 
-<main>
+<main class:review-mode={!MULTI_FILE && reviewBlocks !== null}>
   <header class="app-header">
     <div class="brand">
       <!-- The two-column mark is the favicon motif: a left outlined column
@@ -1493,7 +1565,7 @@
       {#if localAvailable}
         <div class="engine-toggle" role="group" aria-label="Translation engine">
           <button class="engine-chip" aria-pressed={mtEngineChoice === 'hosted'} disabled={configurationLocked} onclick={() => selectMtEngine('hosted')}>Online</button>
-          <button class="engine-chip" aria-pressed={mtEngineChoice === 'local'} disabled={configurationLocked} onclick={() => selectMtEngine('local')} title="Requires the local Ollama engine. Local translation never falls back to the cloud.">Local (Ollama)</button>
+          <button class="engine-chip" aria-pressed={mtEngineChoice === 'local'} disabled={configurationLocked} onclick={() => selectMtEngine('local')} title="Loopback Local engine on this machine. Experimental EN→KR uses the pinned NMT model when that launcher is running; other pairs need Ollama. Never falls back to the cloud.">Local</button>
         </div>
       {:else}
         <span class="online-status"><span class="status-dot" aria-hidden="true"></span>{unlocked ? 'Online · DeepL enabled' : 'Online'}</span>
@@ -1530,13 +1602,13 @@
               <span class="proof-size">{formatBytes(ej.sizeBytes)}</span>
             </div>
             <strong class="file-name" title={ej.file.name}>{ej.file.name}</strong>
-            <span class="proof-count">{ej.progress.total} row{ej.progress.total === 1 ? '' : 's'}</span>
+            <span class="proof-count">{countTranslatables(ej.blocks ?? [])} row{countTranslatables(ej.blocks ?? []) === 1 ? '' : 's'}</span>
           </div>
         </div>
         <JobDetail
           job={ej}
           translating={ej.status === 'translating'}
-          previewing={false}
+          previewing={previewingIds.has(ej.id)}
           generating={false}
           jobPhase={ej.status === 'translating'
             ? (ec.progress && ec.progress.done >= ec.progress.total ? 'building' : 'translating')
@@ -1567,10 +1639,10 @@
           {sparkPath}
           paused={ej.status === 'paused-offline'}
           floorUsed={ec.floorUsed}
-          reviewFlagged={ec.reviewFlagged}
           onOutputBase={(value) => patchJob(ej.id, { outputBase: value })}
-          onTranslate={() => retryJob(ej.id)}
-          onPreview={() => {}}
+          onTranslate={() => startJob(ej.id)}
+          onDownload={() => downloadJob(ej.id)}
+          onPreview={() => previewJob(ej.id)}
           onSkeleton={() => skeletonJob(ej.id)}
           onCancel={() => cancelJob(ej.id)}
           onToggleExpand={(idx) => ec.toggleExpand(idx)}
@@ -1578,10 +1650,30 @@
           onResume={() => resumeJob(ej.id)}
           {outputFormat}
           outputKind={translationOutputKind(mtModeChoice)}
-          showPreview={false}
+          showPreview={true}
           showSkeleton={true}
         />
-        {#if ej.status === 'error' && ej.error}
+        {#if jobPreviews.get(ej.id) && ej.status === 'ready' && !previewingIds.has(ej.id)}
+          {@const lanePreview = jobPreviews.get(ej.id)!}
+          <section class="preview">
+            <div class="preview-head">
+              <strong>Preview · {lanePreview.length} paragraph{lanePreview.length === 1 ? '' : 's'}</strong>
+              <button class="link" onclick={() => clearJobPreview(ej.id)}>dismiss</button>
+            </div>
+            <div class="preview-table">
+              {#each lanePreview as p, i (i)}
+                <div class="preview-row">
+                  <div class="preview-cell src lang-{ej.pair?.source}">{p.source}</div>
+                  <div class="preview-cell tgt lang-{ej.pair?.target}">{p.translation}</div>
+                </div>
+              {/each}
+            </div>
+            <p class="preview-hint">
+              If this reads right, choose <em>Translate document</em> to create the full draft.
+            </p>
+          </section>
+        {/if}
+        {#if ej.error && ej.status !== 'translating' && ej.status !== 'done'}
           <div class="error" role="alert">
             <span class="error-label">Error</span>
             <pre class="error-text">{ej.error}</pre>
@@ -1770,6 +1862,7 @@
     </section>
   {:else}
     <!-- LOADED STATE: proof card + actions, preview as the main canvas. -->
+    {#if !reviewBlocks}
     <section class="file-strip">
       <!-- Proof card: thumbnail (PDF) or format badge (docx/hwpx), type badge,
            size, and translatable row count once parsed. -->
@@ -1870,6 +1963,7 @@
       {/if}
       {@render translationSettings()}
     </section>
+    {/if}
 
     <!-- Single-document detail: the action row (translate / preview / skeleton
          / cancel) and the rich live loading center. Presentational — every
@@ -1880,7 +1974,7 @@
       {#if justResumed}Resuming{/if}
     </div>
 
-    {#if job}
+    {#if job && !reviewBlocks}
       <JobDetail
         {job}
         {translating}
@@ -1910,7 +2004,6 @@
         {paused}
         {pauseReason}
         {floorUsed}
-        {reviewFlagged}
         onOutputBase={(value) => (outputBase = value)}
         onTranslate={translateAndGenerate}
         onPreview={runPreview}
@@ -1938,13 +2031,7 @@
     {#if fallbackInfo}
       <section class="fallback-note" role="status">
         <strong>Fallback engine used.</strong>
-        {#if fallbackInfo.from === 'workers-ai' && fallbackInfo.reason === 'quota'}
-          Cloudflare AI daily free limit is used up — paragraphs were translated with the Groq backup engine instead. For another run, try a smaller document or wait for the daily reset.
-        {:else if fallbackInfo.from === 'workers-ai' && fallbackInfo.reason === 'degraded'}
-          Cloudflare AI needed its emergency model too often — remaining paragraphs used the Groq backup engine. Review those rows carefully.
-        {:else if fallbackInfo.from === 'workers-ai'}
-          Cloudflare AI was unavailable — paragraphs were translated with the Groq backup engine instead.
-        {:else if fallbackInfo.reason === 'quota'}
+        {#if fallbackInfo.reason === 'quota'}
           The monthly DeepL quota is exhausted — paragraphs were translated with the free Cloudflare AI engine instead.
         {:else if fallbackInfo.reason === 'rate_limited'}
           DeepL was rate-limited — the free Cloudflare AI engine handled some paragraphs.
@@ -1955,6 +2042,12 @@
     {/if}
 
     {#if (jobPhase === 'review' || jobPhase === 'building') && reviewBlocks && originalReviewBlocks && fileName}
+      {#if experimentalNmt}
+        <p class="fallback-note" role="status">Experimental local EN→KR NMT draft. Semantic fidelity is unverified — not a release. Review before use.</p>
+      {/if}
+      {#if floorUsed}
+        <p class="fallback-note" role="status">Emergency translation model used for some rows. Review those rows carefully.</p>
+      {/if}
       <ReviewWorkspace
         sourceBlocks={blocks}
         draftBlocks={reviewBlocks}
@@ -1962,40 +2055,26 @@
         reviewed={reviewedBlocks}
         {pair}
         {fileName}
-        rowCount={translatableCount}
+        {outputBase}
+        {lastDownloadName}
+        outputKind={translationOutputKind(mtModeChoice)}
         building={jobPhase === 'building'}
         {recoveryEnabled}
         {recoveryStatus}
         {outputFormat}
         onDraftChange={updateReviewBlocks}
+        {indentation}
+        onIndentationChange={(value) => { indentation = value; queueRecovery() }}
         onReviewedChange={updateReviewedBlocks}
         onRecoveryChange={setRecoveryEnabled}
         onFormatChange={(f) => (outputFormat = f)}
+        onOutputBase={(value) => { outputBase = value; queueRecovery() }}
+        onNewDocument={resetDoc}
         onDownload={downloadReviewed}
       />
     {/if}
 
-    {#if jobPhase === 'complete' && lastDownloadName}
-      <section class="complete-panel" role="status">
-        <div class="complete-head">
-          <span class="complete-check" aria-hidden="true">
-            <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5 11-11" /></svg>
-          </span>
-          <h2 class="complete-title">Download started</h2>
-        </div>
-        <p class="complete-body">
-          <code class="complete-file">{lastDownloadName}</code> should be in your browser’s Downloads folder.
-          {#if lastDownloadName.endsWith('.html')}
-            Open it in your browser and check the source and translation before sharing.
-          {:else}
-            Open it in Word and check row-by-row alignment before sharing.
-          {/if}
-          Use <strong>change file</strong> above to start over.
-        </p>
-      </section>
-    {/if}
-
-    {#if preview}
+    {#if preview && !reviewBlocks}
       <section class="preview">
         <div class="preview-head">
           <strong>Preview · {preview.length} paragraph{preview.length === 1 ? '' : 's'}</strong>
@@ -2018,7 +2097,7 @@
     {/if}
   {/if}
 
-  {#if error}
+  {#if error && !paused}
     <div class="error" role="alert">
       <span class="error-label">Error</span>
       <pre class="error-text">{error}</pre>
@@ -2039,6 +2118,8 @@
     /* Optically heavier bottom than top so the page sits rather than floats. */
     padding: var(--sp-7) var(--sp-4) var(--sp-9);
   }
+  main.review-mode { max-width: 1200px; padding-top: var(--sp-5); }
+  .review-mode .app-header { margin-bottom: var(--sp-5); }
 
   /* ---------- masthead ---------- */
   .app-header {
@@ -2126,6 +2207,8 @@
   .translation-settings summary { padding: var(--sp-3) 0; cursor: pointer; font-size: var(--fs-sm); font-weight: 500; }
   .translation-settings summary span { color: var(--text-muted); font-weight: 400; }
   .settings-body { padding: var(--sp-2) 0 var(--sp-4); }
+  .indentation-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-muted); }
+  .indentation-setting select { min-height: var(--control-height); padding: 0.45rem 0.5rem; }
   .settings-body p, .pdf-guidance { margin: var(--sp-2) 0 0; max-width: 70ch; color: var(--text-muted); font-size: var(--fs-sm); }
   .template-option { margin-top: var(--sp-4); }
   .drop-limits { margin: var(--sp-4) 0 0; color: var(--text-muted); font-size: var(--fs-sm); }
@@ -2870,54 +2953,6 @@
   .fallback-note strong {
     color: var(--text);
     font-weight: 600;
-  }
-
-  .complete-panel {
-    margin: 1rem 0 0.5rem;
-    padding: 1.1rem 1.2rem 1.25rem;
-    background: var(--bg-alt);
-    border: 1px solid var(--border);
-    border-radius: var(--r-lg);
-    box-shadow: var(--shadow-1);
-  }
-  .complete-head {
-    display: flex;
-    align-items: center;
-    gap: 0.55rem;
-    margin-bottom: 0.5rem;
-  }
-  .complete-check {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    width: 24px;
-    height: 24px;
-    border-radius: 50%;
-    background: var(--accent);
-    color: var(--bg-alt);
-    flex: 0 0 auto;
-  }
-  .complete-title {
-    margin: 0;
-    font-family: var(--serif);
-    font-size: var(--fs-h2);
-    font-weight: 600;
-    letter-spacing: -0.01em;
-  }
-  .complete-body {
-    margin: 0 0 1rem;
-    font-size: 0.9rem;
-    line-height: 1.6;
-    color: var(--text-muted);
-  }
-  .complete-file {
-    font-family: var(--mono);
-    font-size: 0.82rem;
-    padding: 1px 6px;
-    background: var(--accent-soft);
-    border-radius: var(--r-sm);
-    color: var(--text);
-    word-break: break-all;
   }
 
   /* ============================================================

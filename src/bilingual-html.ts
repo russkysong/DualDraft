@@ -5,6 +5,7 @@
  */
 import { LANGS, type Lang, type LangPair } from './langs'
 import type { SourceBlock } from './document-extract'
+import type { IndentationMode } from './indentation'
 
 const COL_SOURCE_PCT = 49
 const COL_SPACER_PCT = 2
@@ -37,7 +38,8 @@ function cellContent(block: SourceBlock | undefined): string {
   return esc(block.text)
 }
 
-export function buildBilingualHtml(blocks: SourceBlock[], pair: LangPair, translations?: SourceBlock[]): string {
+// `_indentation` is accepted for call compatibility; the public example format ignores it.
+export function buildBilingualHtml(blocks: SourceBlock[], pair: LangPair, translations?: SourceBlock[], _indentation: IndentationMode = 'original'): string {
   const rows = blocks
     .map((b, i) => {
       const t = translations?.[i]

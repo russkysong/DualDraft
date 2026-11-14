@@ -8,7 +8,7 @@
   <meta name="description" content="Bilingual review drafts in your browser: turn .docx, .hwpx, PDF, .txt, .html, or .md documents into two-column Word drafts — source left, machine draft right, edited by you before download. Korean, English, Russian, Japanese. Free, no account.">
   <link rel="canonical" href="https://dualdraft.pages.dev/">
   <link rel="manifest" href="/manifest.json">
-  <meta property="og:title" content="DualDraft — Two-Column Bilingual Legal Drafts">
+  <meta property="og:title" content="DualDraft">
   <meta property="og:description" content="Turn contracts and filings into aligned bilingual .docx review drafts — edit the draft in the browser before download. No account required.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://dualdraft.pages.dev/">
@@ -17,905 +17,102 @@
   <meta property="og:image:height" content="630">
   <meta property="og:image:alt" content="DualDraft wordmark with two-column mark, ink on paper">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="DualDraft — Bilingual Legal Review Drafts">
+  <meta name="twitter:title" content="DualDraft">
   <meta name="twitter:description" content="Two-column bilingual contract drafts for KO·EN·RU·JA. Free in the browser.">
   <meta name="twitter:image" content="https://dualdraft.pages.dev/og.png">
   <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"DualDraft","url":"https://dualdraft.pages.dev/","applicationCategory":"BusinessApplication","operatingSystem":"Any","description":"Two-column bilingual legal review drafts for Korean, English, Russian, and Japanese — source and machine draft paired row by row, edited in the browser before download.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"}}</script>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20x='6'%20y='6'%20width='88'%20height='88'%20rx='20'%20fill='%23f3f1ea'%20stroke='%2315140f'%20stroke-width='6'/%3E%3Crect%20x='30'%20y='30'%20width='15'%20height='40'%20rx='4'%20fill='none'%20stroke='%2315140f'%20stroke-width='6'/%3E%3Crect%20x='55'%20y='30'%20width='15'%20height='40'%20rx='4'%20fill='%2315140f'/%3E%3C/svg%3E">
   <link rel="apple-touch-icon" href="/apple-touch-icon.png">
   <style>
-    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
-    :root {
-      /* Light, warm, editorial — monochrome with paper tones. */
-      --paper:      #f3f1ea;
-      --paper-2:    #eceae1;
-      --card:       #ffffff;
-      --ink:        #15140f;
-      --ink-2:      #3f3d36;
-      --muted:      #6f6c62;
-      --faint:      #6f6c62;
-      --line:       #dcd9cf;
-      --line-2:     #c9c5b8;
+*{box-sizing:border-box}html{scroll-behavior:auto;scroll-padding-top:24px}body{margin:0;background:#f3f1ea;color:#15140f;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased}::selection{background:#34506b;color:white}a{color:inherit;text-underline-offset:4px}a:hover{color:#34506b}a:focus-visible,button:focus-visible,summary:focus-visible,pre:focus-visible{outline:2px solid #34506b;outline-offset:5px}img{max-width:100%;display:block}.wrap{width:min(1280px,calc(100% - 112px));margin:auto}nav{height:76px;border-bottom:1px solid #dcd9cf}nav .wrap{height:100%;display:flex;justify-content:space-between;align-items:center;gap:24px}.brand{font-size:17px;font-weight:650;text-decoration:none;display:flex;align-items:center;gap:10px}.brand svg{width:22px;height:22px}.links{display:flex;gap:28px;align-items:center;font-size:14px}.links a{text-decoration:none}.hero{display:grid;grid-template-columns: minmax(0,.85fr) minmax(0,1.35fr);align-items:center;gap:64px;padding:72px 0 56px}h1{font:600 clamp(48px,4.6vw,78px)/1.04 Georgia,serif;letter-spacing:-.035em;margin:0 0 24px}.intro{font-size:21px;line-height:1.5;max-width:32ch;margin:0 0 26px;color:#3f3d36}.actions{display:flex;align-items:center;flex-wrap:wrap;gap:20px}.button{display:inline-flex;justify-content:center;align-items:center;padding:11px 23px;background:#34506b;color:white;border-radius:5px;font-size:15px;font-weight:550;text-decoration:none;min-height:46px}.button:hover{background:#294056;color:white}.bb .button{background:#202220}.bb .button:hover{background:#3f433d}.quiet{font-size:14px;color:#555349}.note{font-size:13px;margin:20px 0 0;color:#625f56}.workflow-preview{margin:0;position:relative;min-width:0;width:100%;max-width:760px;justify-self:center;container-type:inline-size}.workflow-preview picture{display:block}.workflow-preview img{width:100%;height:auto;aspect-ratio:1200/680;border:1px solid #c9c5b8;border-radius:12px;user-select:none;-webkit-user-drag:none}.bb .workflow-preview{max-width:600px}.bb .workflow-preview img{aspect-ratio:1000/560}.facts{border-block:1px solid #dcd9cf;padding:30px 0;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}.facts h2{font-size:17px;font-weight:600;margin:0 0 8px;line-height:1.35}.facts p{font-size:15px;color:#555349;margin:0;max-width:38ch}.practical{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);gap:64px;padding:46px 0 48px}.practical h2{font:600 29px/1.2 Georgia,serif;letter-spacing:-.02em;margin:0 0 14px}.practical p{margin:0 0 18px;font-size:15px;color:#555349;max-width:50ch}.detail-list{margin:0}.detail-list div{display:grid;grid-template-columns:110px minmax(0,1fr);gap:18px;padding:13px 0;border-bottom:1px solid #dcd9cf}.detail-list div:first-child{padding-top:0}.detail-list dt{font-size:14px;color:#625f56}.detail-list dd{margin:0;font-size:14px}.detail-list dd{min-width:0;overflow-wrap:anywhere}.detail-list a{white-space:normal}details{border-top:1px solid #dcd9cf;margin-top:22px;padding-top:16px}summary{cursor:pointer;font-size:15px;min-height:44px;padding:9px 0}pre{font:13px/1.65 ui-monospace,SFMono-Regular,Menlo,monospace;white-space:pre-wrap;overflow-wrap:anywhere;padding:20px;background:#e9e6dc;border-radius:8px;color:#302e28}.requirements{font-size:13px!important}footer{border-top:1px solid #dcd9cf;padding:23px 0;color:#625f56;font-size:13px}footer .wrap{display:flex;justify-content:space-between;gap:20px}footer a{text-decoration:none}[data-gif-toggle]{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}[data-gif-toggle]:focus-visible{width:auto;height:auto;margin:0;padding:12px 16px;clip-path:none;overflow:visible;right:12px;bottom:12px;background:#f3f1ea;color:#15140f;font:inherit}.skip{position:absolute;top:-100px;left:24px;padding:12px;background:white;z-index:20}.skip:focus{top:12px}
+@media(max-width:980px){.wrap{width:calc(100% - 64px)}.hero{grid-template-columns:1fr;gap:32px;padding:42px 0 36px}.intro{max-width:48ch;font-size:20px}h1{font-size:54px;margin-bottom:18px}.hero-copy{max-width:620px}.workflow-preview{max-width:600px}.bb .workflow-preview{max-width:500px}.facts{gap:24px}.practical{grid-template-columns:1fr 1.35fr;gap:32px}}
+@media(max-width:600px){.wrap{width:calc(100% - 40px)}nav{height:65px}.links{gap:18px;font-size:13px}.links .optional{display:none}.brand{font-size:16px}.hero{padding:32px 0;gap:28px}h1{font-size:46px}.intro{font-size:18px;margin-bottom:22px}.note{margin-top:16px}.workflow-preview{max-width:360px}.workflow-preview img{aspect-ratio:720/1000}.bb .workflow-preview{max-width:360px}.bb .workflow-preview img{aspect-ratio:720/640}.facts{grid-template-columns:1fr;padding:24px 0;gap:22px}.facts p{max-width:65ch}.practical{grid-template-columns:1fr;padding:30px 0;gap:26px}.practical h2{font-size:26px}.detail-list div{grid-template-columns:90px minmax(0,1fr);gap:16px}footer .wrap{flex-wrap:wrap;gap:10px}footer{padding:20px 0}}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 
-      /* The one restrained accent — a muted "drafting-ink" blue, matching the
-         app. Used on CTAs, contextual links, and the app mockup's primary. */
-      --accent:      #34506b;
-      --accent-hover:#294056;
-      --accent-wash: rgba(52, 80, 107, 0.08);
+.chapter{padding:56px 0;border-bottom:1px solid #dcd9cf}.chapter-heading{display:flex;justify-content:space-between;align-items:baseline;gap:40px;margin-bottom:28px}.chapter h2{font:600 34px/1.18 Georgia,serif;letter-spacing:-.02em;margin:0 0 14px}.chapter-heading h2{margin:0}.chapter p{font-size:16px;color:#555349;max-width:65ch;margin:0 0 16px}.split{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.35fr);gap:64px}.capabilities{margin:24px 0 0;padding:0;list-style:none}.capabilities li{padding:14px 0;border-top:1px solid #dcd9cf;font-size:15px;color:#555349}.capabilities strong{display:block;color:#15140f;font-weight:600;margin-bottom:4px}.document{padding:28px;background:#fbfaf6;border:1px solid #c9c5b8;border-radius:12px;align-self:start}.doc-headings{display:grid;grid-template-columns:1fr 1fr;gap:28px;font-size:13px;color:#625f56;border-bottom:1px solid #dcd9cf;padding-bottom:14px}.doc-row{display:grid;grid-template-columns:1fr 1fr;gap:28px;padding:20px 0;border-bottom:1px solid #e5e1d7;font:17px/1.7 Georgia,'AppleMyungjo',serif}.doc-row:last-child{border-bottom:0;padding-bottom:0}.doc-caption{font-size:13px!important;margin:14px 0 0!important}.paths{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px}.path{padding:0 0 8px;display:flex;flex-direction:column;align-items:flex-start}.path h3{font-size:19px;margin:0 0 10px}.path p{font-size:15px}.path .quiet{display:inline-block;margin-top:auto;padding-top:8px}.comparison{width:100%;border-collapse:collapse;font-size:14px;margin-top:30px}.comparison th,.comparison td{text-align:left;padding:14px 20px 14px 0;border-bottom:1px solid #dcd9cf;font-weight:400;vertical-align:top}.comparison thead th{font-weight:600;color:#15140f}.comparison tbody th{width:24%;color:#625f56}.comparison td{width:38%}.privacy-line{margin:24px 0 0!important;font-size:14px!important;max-width:95ch!important}.skillcard{min-width:0;align-self:start;border:1px solid #c9c5b8;border-radius:12px;overflow:hidden;background:#fbfaf6}.skillcard-bar{display:flex;justify-content:space-between;align-items:center;gap:20px;padding:16px 22px;border-bottom:1px solid #dcd9cf;font-size:14px}.skillcard-copy{font:inherit;padding:9px 14px;min-height:44px;border:1px solid #c9c5b8;border-radius:5px;background:transparent;color:#15140f;cursor:pointer}.skillcard-copy:hover{background:#e9e6dc}.skillcard-foot{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:12px;padding:14px 22px;border-top:1px solid #dcd9cf;font-size:14px;color:#625f56}.skillcard pre{margin:0;max-height:360px;overflow-y:auto;scrollbar-color:#969185 #e9e6dc;border-radius:0;padding:22px;font-size:13px;line-height:1.7}.copy-status:empty{display:none}.copy-status{font-size:14px!important;padding:12px 22px;margin:0!important}.agent-steps{padding-left:20px;margin:24px 0;color:#555349;font-size:15px}.agent-steps li{padding-left:6px;margin-bottom:14px}.workspace{margin:0}.workspace img{width:100%;height:auto;border:1px solid #c9c5b8;border-radius:12px;user-select:none;-webkit-user-drag:none}.workspace figcaption{font-size:13px;color:#625f56;margin-top:12px}.under-proof{margin-top:28px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px}.under-proof h3{font-size:17px;margin:0 0 8px}.under-proof p{font-size:15px;margin:0}.engine-notes{margin:22px 0 0!important;font-size:14px!important}.practical{border-bottom:0}.review-note{font-size:14px!important;margin-top:20px!important}
+@media(max-width:980px){.chapter{padding:40px 0}.split{gap:32px}.chapter-heading{gap:24px}.paths,.under-proof{gap:24px}.chapter h2{font-size:30px}.doc-row{font-size:15px;gap:20px}}
+@media(max-width:600px){.chapter{padding:30px 0}.split,.paths,.under-proof{grid-template-columns:1fr;gap:26px}.chapter-heading{display:block}.chapter-heading .quiet{display:inline-block;margin-top:12px}.chapter h2{font-size:26px}.document{padding:18px}.doc-row{font-size:14px;gap:16px}.doc-headings{gap:16px}.comparison{font-size:13px}.comparison th,.comparison td{padding:12px 10px 12px 0}.skillcard-bar{padding:14px;gap:12px}.skillcard pre{padding:16px;max-height:280px}.paths .path{padding-bottom:18px;border-bottom:1px solid #dcd9cf}}
 
-      /* Warm-tinted elevation (ink hue warmed toward the paper, never pure black). */
-      --shadow-card: 0 1px 2px rgba(40, 36, 24, 0.05), 0 20px 50px -28px rgba(40, 36, 24, 0.22);
-      --shadow-app:  0 1px 2px rgba(40, 36, 24, 0.05), 0 28px 60px -34px rgba(40, 36, 24, 0.24);
+/* Final landing refinement: consistent reading rhythm and keyboard targets. */
+h1,h2{text-wrap:balance}.practical h2{font-size:34px}.brand,.links a{min-height:44px;display:inline-flex;align-items:center}.actions .quiet{min-height:46px;display:inline-flex;align-items:center}.chapter-heading>.quiet{flex-shrink:0}main:focus{outline:none}.skillcard pre{overscroll-behavior-y:contain}.button:active{background:#23384b}.bb .button:active{background:#151715}
+@media(max-width:980px){.practical h2{font-size:30px}}
+@media(max-width:600px){.practical h2{font-size:26px}.skillcard-bar{flex-wrap:wrap}.skillcard-copy{flex-shrink:0}}
 
-      /* The app's palette — used inside the app mockup. Mirrors the real
-         translator UI, including its ink-blue accent. */
-      --d-bg:       #f3f1ea;
-      --d-bg-alt:   #ffffff;
-      --d-text:     #15140f;
-      --d-muted:    #6f6c62;
-      --d-faint:    #6f6c62;
-      --d-border:   #e4e1d8;
-      --d-border-2: #cfccc0;
-      --d-accent:   #34506b;
-      --d-accent-soft: rgba(52, 80, 107, 0.10);
+.sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.workflow-preview { container-type: inline-size; }
+.workflow-animation { position:absolute; inset:0; overflow:hidden; pointer-events:none; opacity:0; transition:opacity 180ms ease; color:#202220; font-family:Helvetica,Arial,sans-serif; --wf-unit:.083333cqw; }
+.workflow-animation.is-playing { opacity:1; }
+.workflow-preview picture { transition:opacity 180ms ease; }
+.workflow-preview:has(.is-playing) picture { opacity:0; }
+.workflow-animation .frame { user-select:none; }
+@media(max-width:600px){.workflow-animation{--wf-unit:.138889cqw;}}
 
-      --sans: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-      --serif: 'Iowan Old Style', 'Palatino Linotype', Palatino, 'Times New Roman', Times, serif;
-      --mono: ui-monospace, 'SF Mono', 'JetBrains Mono', Menlo, Consolas, monospace;
-      --batang: 'Batang', 'AppleMyungjo', 'Apple SD Gothic Neo', 'Malgun Gothic', serif;
+.workflow-animation .frame{height:100%;display:flex;flex-direction:column;padding:calc(40 * var(--wf-unit));gap:calc(28 * var(--wf-unit));overflow:hidden}
+.workflow-animation .top{display:flex;justify-content:space-between;align-items:center;border-bottom:calc(1 * var(--wf-unit)) solid #d1d2ca;padding-bottom:calc(25 * var(--wf-unit))}
+.workflow-animation .brand{font-size:calc(32 * var(--wf-unit));font-weight:700}
+.workflow-animation .phase{font-size:calc(28 * var(--wf-unit));color:#3c5349;min-height:calc(34 * var(--wf-unit))}
+.workflow-animation .body{flex:1;min-height:0;display:grid;grid-template-columns:1fr 1fr;gap:calc(26 * var(--wf-unit))}
+.workflow-animation .paper{background:white;border:calc(1 * var(--wf-unit)) solid #d6d8d1;border-radius:calc(8 * var(--wf-unit));padding:calc(30 * var(--wf-unit));min-width:0;position:relative}
+.workflow-animation .label{font-size:calc(23 * var(--wf-unit));color:#505853;margin-bottom:calc(26 * var(--wf-unit));display:flex;justify-content:space-between;gap:calc(14 * var(--wf-unit))}
+.workflow-animation .copy{font:calc(29 * var(--wf-unit))/1.65 Georgia,'AppleMyungjo',serif;margin:0}
+.workflow-animation .copy strong{font-weight:400;display:block;margin-bottom:calc(18 * var(--wf-unit))}
+.workflow-animation .draft{border-color:#8a9b98;transition:box-shadow .4s,border-color .4s}
+.workflow-animation .editing .draft{box-shadow:inset 0 0 0 calc(2 * var(--wf-unit)) #3d566b}
+.workflow-animation .replacing .old{opacity:0}
+.workflow-animation .new{position:absolute;inset:calc(79 * var(--wf-unit)) calc(30 * var(--wf-unit)) auto;opacity:0}
+.workflow-animation .replacing .new{opacity:1}
+.workflow-animation .rowfoot{position:absolute;bottom:calc(26 * var(--wf-unit));left:calc(30 * var(--wf-unit));right:calc(30 * var(--wf-unit));font-size:calc(23 * var(--wf-unit));display:flex;align-items:center;gap:calc(12 * var(--wf-unit));color:#4f5853}
+.workflow-animation .check{width:calc(26 * var(--wf-unit));height:calc(26 * var(--wf-unit));display:inline-flex;justify-content:center;align-items:center;border:calc(1 * var(--wf-unit)) solid #77837b;border-radius:calc(4 * var(--wf-unit))}
+.workflow-animation .check svg{width:calc(20 * var(--wf-unit));height:calc(20 * var(--wf-unit));stroke:white;stroke-width:2.5;fill:none;opacity:0;transition:opacity .3s}
+.workflow-animation .reviewed .check{background:#39654c;border-color:#39654c}
+.workflow-animation .reviewed .check svg{opacity:1}
+.workflow-animation .bottom{display:flex;justify-content:space-between;align-items:center;gap:calc(20 * var(--wf-unit));min-height:calc(72 * var(--wf-unit));font-size:calc(25 * var(--wf-unit))}
+.workflow-animation .action{padding:calc(20 * var(--wf-unit)) calc(27 * var(--wf-unit));background:#3d536a;color:white;border-radius:calc(7 * var(--wf-unit));white-space:nowrap;transition:background .3s}
+.workflow-animation .downloaded .action{background:#39654c}
+.workflow-animation .receipt{opacity:0;transition:opacity .5s;display:flex;align-items:center;gap:calc(14 * var(--wf-unit));color:#39654c}
+.workflow-animation .downloaded .receipt{opacity:1}
+.workflow-animation .receipt svg{width:calc(26 * var(--wf-unit));height:calc(32 * var(--wf-unit));fill:none;stroke:currentColor;stroke-width:1.8}
+@media(max-width:600px){.workflow-animation .frame{padding:calc(30 * var(--wf-unit));gap:calc(22 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .brand{font-size:calc(34 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .top{align-items:flex-start;gap:calc(8 * var(--wf-unit));padding-bottom:calc(20 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .phase{font-size:calc(31 * var(--wf-unit));min-height:calc(38 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .body{grid-template-columns:1fr;gap:calc(18 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .paper{padding:calc(27 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .label{font-size:calc(27 * var(--wf-unit));margin-bottom:calc(18 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .copy{font-size:calc(31 * var(--wf-unit));line-height:1.55}}
+@media(max-width:600px){.workflow-animation .copy strong{margin-bottom:calc(12 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .new{inset:calc(74 * var(--wf-unit)) calc(27 * var(--wf-unit)) auto}}
+@media(max-width:600px){.workflow-animation .rowfoot{font-size:calc(27 * var(--wf-unit));bottom:calc(22 * var(--wf-unit));left:calc(27 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .draft{padding-bottom:calc(72 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .source{padding-bottom:calc(27 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .bottom{font-size:calc(26 * var(--wf-unit));gap:calc(8 * var(--wf-unit))}}
+@media(max-width:600px){.workflow-animation .action{padding:calc(20 * var(--wf-unit))}}
+.workflow-animation .dd .brand{font-family:Georgia,serif;font-weight:600}
 
-      font: 17px/1.6 var(--sans);
-      color: var(--ink);
-      background: var(--paper);
-      -webkit-font-smoothing: antialiased;
-      -moz-osx-font-smoothing: grayscale;
-      text-rendering: optimizeLegibility;
-    }
-    html { scroll-behavior: smooth; scroll-padding-top: 6rem; }
-    html, body { overflow-x: clip; }
-    body { min-height: 100dvh; background: var(--paper); }
-    /* Fixed grain overlay — the "paper" in the palette should feel like
-       paper, not a flat vector fill. Sits above all static content because
-       fixed + z-index establishes a stacking context above the un-positioned
-       page; pointer-events:none keeps it fully inert. */
-    .grain {
-      position: fixed; inset: 0; z-index: 5; pointer-events: none;
-      opacity: 0.05; mix-blend-mode: multiply;
-      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
-    }
-    ::selection { background: var(--ink); color: var(--paper); }
-    a { color: inherit; text-decoration: none; }
-    code, .mono { font-family: var(--mono); }
+.workflow-animation { border:1px solid var(--line-2); border-radius:12px; background:#f2f1eb; }
 
-    .wrap { width: 100%; max-width: 1080px; min-width: 0; margin: 0 auto; padding: 0 2rem; }
+.workflow-animation .old,.workflow-animation .new { transition:opacity 140ms ease; }
+.workflow-animation .phase { font-size:calc(27 * var(--wf-unit)); }
+@media(max-width:600px){.workflow-animation .phase{font-size:calc(30 * var(--wf-unit));}}
 
-    /* ---------- section scaffolding ---------- */
-    section { padding: clamp(2.5rem, 4vw, 3.75rem) 0; border-top: 1px solid var(--line); }
-    section:first-of-type { border-top: none; }
-    .eyebrow {
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.22em;
-      text-transform: uppercase;
-      color: var(--faint);
-      margin-bottom: 1.1rem;
-    }
-    h2 {
-      font-family: var(--serif);
-      font-size: clamp(1.9rem, 4vw, 2.7rem);
-      font-weight: 600;
-      letter-spacing: -0.02em;
-      line-height: 1.08;
-      margin-bottom: 1rem;
-      text-wrap: balance;
-    }
-    .lede {
-      font-size: 1.08rem;
-      color: var(--muted);
-      max-width: 72ch;
-      line-height: 1.6;
-      text-wrap: pretty;
-    }
-    .lede a {
-      color: var(--accent);
-      text-decoration: underline;
-      text-underline-offset: 3px;
-      text-decoration-thickness: 1px;
-    }
-    .lede a:hover { color: var(--accent-hover); }
 
-    /* ---------- hero ---------- */
-    .hero { padding: 3.7rem 0 3rem; border-top: none; }
-    .hero .wrap { text-align: center; }
-    .hero .tagline { margin-left: auto; margin-right: auto; }
-    .hero .ctas, .hero .meta { justify-content: center; }
-    /* Rule-flanked label, not a pill — pills read as generic SaaS "beta" chrome. */
-    .hero .badge {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.65em;
-      font-family: var(--mono);
-      font-size: 0.72rem;
-      letter-spacing: 0.16em;
-      text-transform: uppercase;
-      color: var(--muted);
-      margin-bottom: 2rem;
-    }
-    .hero .badge::before, .hero .badge::after {
-      content: '';
-      width: 1.7rem;
-      height: 1px;
-      background: var(--line-2);
-    }
-    .logotype {
-      font-family: var(--serif);
-      font-size: clamp(3.2rem, 9vw, 6rem);
-      font-weight: 600;
-      letter-spacing: -0.025em;
-      line-height: 0.98;
-      margin-bottom: 1.5rem;
-    }
-    .logotype .draft { color: var(--muted); }
-    .hero .tagline {
-      font-size: clamp(1.1rem, 2vw, 1.3rem);
-      color: var(--ink-2);
-      max-width: 46ch;
-      line-height: 1.5;
-      margin-bottom: 2.4rem;
-      overflow-wrap: anywhere;
-    }
-    .hero .tagline b { font-weight: 600; color: var(--ink); }
-    .ctas { display: flex; flex-wrap: wrap; gap: 0.75rem; align-items: center; }
-    .btn {
-      display: inline-flex; align-items: center; gap: 0.5rem;
-      font-size: 0.98rem; font-weight: 500;
-      padding: 0.8rem 1.5rem; border-radius: 8px;
-      border: 1px solid transparent;
-      transition: transform 0.12s ease, background 0.15s, border-color 0.15s, color 0.15s, box-shadow 0.15s;
-    }
-    .btn-primary { background: var(--accent); color: #fff; box-shadow: 0 1px 2px rgba(40,36,24,0.10); }
-    .btn-primary:hover { transform: translateY(-1px); background: var(--accent-hover); box-shadow: 0 8px 18px -8px rgba(52,80,107,0.5); }
-    .btn-ghost { background: transparent; color: var(--ink); border-color: var(--line-2); }
-    .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
-    .btn:active { transform: translateY(0) scale(0.985); }
-    a:focus-visible, button:focus-visible, .btn:focus-visible {
-      outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 5px;
-    }
-    .hero .meta {
-      display: flex;
-      flex-wrap: wrap;
-      gap: 0.35rem 1.1rem;
-      margin-top: 2.4rem;
-      font-family: var(--mono);
-      font-size: 0.8rem;
-      letter-spacing: 0.04em;
-      color: var(--faint);
-    }
-    .hero .meta span { white-space: nowrap; }
-    .hero .meta b { color: var(--muted); font-weight: 400; }
+.workflow-animation .draft { display:grid; grid-template-columns:1fr; grid-template-rows:auto 1fr; }
+.workflow-animation .draft .label { grid-area:1 / 1; }
+.workflow-animation .draft .old,.workflow-animation .draft .new { position:static; grid-area:2 / 1; }
+@media(min-width:601px){.workflow-animation .frame{gap:calc(16 * var(--wf-unit))}.workflow-animation .draft{padding-bottom:calc(60 * var(--wf-unit))}.workflow-animation .rowfoot{bottom:calc(16 * var(--wf-unit))}}
 
-    /* ===================================================================
-       THE TWO-COLUMN OUTPUT  (the centerpiece — "what you get")
-       A faithful rendering of the bilingual .docx: source left, translation
-       right, paired row-by-row, on a paper card. Korean in Batang, English
-       in a serif — the same fonts the generated document uses.
-       =================================================================== */
-    .doc {
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      background: var(--card);
-      border: 1px solid var(--line);
-      border-radius: 16px;
-      box-shadow: var(--shadow-card);
-      overflow: hidden;
-    }
-    .doc-bar {
-      display: flex; align-items: center; gap: 0.6rem;
-      min-width: 0;
-      padding: 0.7rem 1rem;
-      border-bottom: 1px solid var(--line);
-      background: var(--paper-2);
-      font-family: var(--mono);
-      font-size: 0.72rem; color: var(--muted);
-      letter-spacing: 0.04em;
-    }
-    .doc-bar .dot { width: 9px; height: 9px; border-radius: 50%; background: var(--line-2); }
-    .doc-bar .name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--ink-2); }
-    .doc-bar .right { flex: 0 1 auto; min-width: 0; margin-left: auto; color: var(--faint); }
-    /* minmax(0,1fr) is essential: without it, the long English min-content
-       blows the columns out and the CJK column collapses to 1 char wide. */
-    .doc-grid { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); }
-    .doc-head {
-      font-family: var(--mono); font-size: 0.62rem; letter-spacing: 0.18em;
-      text-transform: uppercase; color: var(--faint);
-      padding: 0.9rem 1.4rem 0.4rem;
-    }
-    .doc-row-src, .doc-row-tgt {
-      padding: 0.55rem 1.4rem;
-      font-size: 0.92rem; line-height: 1.5; color: #222;
-      border-top: 1px solid #f0eee7;
-      min-width: 0;
-      overflow-wrap: anywhere;
-    }
-    .doc-row-src { font-family: var(--batang); word-break: keep-all; }
-    .doc-row-tgt { font-family: var(--serif); }
-    /* right column carries the continuous center divider */
-    .doc-head.r, .doc-row-tgt { border-left: 1px solid var(--line); }
-    .doc-row-src.first, .doc-row-tgt.first, .doc-head { border-top: none; }
-    .doc-cap {
-      margin-top: 1rem; font-family: var(--mono); font-size: 0.78rem;
-      color: var(--faint); letter-spacing: 0.02em;
-    }
-    .two-col {
-      display: grid; grid-template-columns: 0.85fr 1.15fr; gap: 3rem; align-items: start;
-    }
-    .two-col > * { min-width: 0; }
-    /* asymmetric offset — the showcase card sits slightly proud of the text
-       column's baseline instead of perfectly center-aligned with it */
-    .two-col > *:last-child { margin-top: -0.6rem; }
-
-    /* ===================================================================
-       THE APP MOCKUP  (light, faithful to the real interface)
-       =================================================================== */
-    .app {
-      width: 100%;
-      max-width: 100%;
-      min-width: 0;
-      background: var(--d-bg);
-      border: 1px solid var(--line-2);
-      border-radius: 18px;
-      box-shadow: var(--shadow-app);
-      overflow: hidden;
-      color: var(--d-text);
-      font-size: 13px;
-    }
-    .app-chrome {
-      display: flex; align-items: center; gap: 0.45rem;
-      padding: 0.6rem 0.85rem; background: #ebe9e0; border-bottom: 1px solid var(--d-border);
-    }
-    .app-chrome .tl { width: 11px; height: 11px; border-radius: 50%; background: #cfccc0; }
-    .app-chrome .url {
-      margin-left: 0.6rem; font-family: var(--mono); font-size: 0.7rem; color: var(--d-faint);
-    }
-    .app-body { padding: 1.5rem 1.6rem 1.7rem; }
-    .app-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; }
-    .app-brand { display: flex; align-items: center; gap: 0.45rem; }
-    .app-mark { flex: 0 0 auto; display: inline-flex; color: var(--d-text); }
-    .app-mark svg { display: block; }
-    .app-title { font-family: var(--serif); font-size: 1.2rem; font-weight: 600; letter-spacing: -0.01em; }
-    .app-title-alt { color: var(--d-muted); }
-    .app-tagline { color: var(--d-muted); font-size: 0.78rem; margin-top: 0.3rem; }
-    .app-chip {
-      flex: 0 0 auto;
-      display: inline-flex; align-items: center; gap: 0.4rem;
-      font-size: 0.74rem; color: var(--d-text);
-      border: 1px solid var(--d-border); background: var(--d-bg-alt);
-      border-radius: 6px; padding: 0.3rem 0.6rem;
-    }
-    .app-chip .d { width: 6px; height: 6px; border-radius: 50%; background: var(--d-accent); box-shadow: 0 0 0 3px var(--d-accent-soft); }
-    .app-rule { height: 1px; background: var(--d-border); margin: 1.2rem 0; }
-    .app-step { font-family: var(--mono); font-size: 0.66rem; letter-spacing: 0.14em; text-transform: uppercase; color: var(--d-faint); margin-bottom: 0.6rem; }
-    .app-step .n { color: var(--d-muted); }
-    .app-step .n::after {
-      content: ''; display: inline-block; width: 1.1rem; height: 1px;
-      background: var(--d-border-2); vertical-align: middle; margin: 0 0.5rem;
-    }
-    .app-drop {
-      border: 1px solid var(--d-border-2); border-radius: 10px;
-      padding: 1.7rem 1.2rem; background: var(--d-bg-alt);
-      box-shadow: 0 1px 2px rgba(40,36,24,0.05);
-    }
-    .app-drop .m { font-family: var(--serif); font-size: 1.1rem; color: var(--d-text); letter-spacing: -0.01em; }
-    .app-drop .s { font-size: 0.76rem; color: var(--d-muted); margin-top: 0.4rem; }
-    .app-drop .s code { color: var(--d-text); background: var(--d-bg); padding: 1px 5px; border-radius: 3px; font-size: 0.72rem; }
-    .app-langs { display: flex; align-items: center; gap: 0.7rem; margin-top: 0.4rem; flex-wrap: wrap; }
-    .app-sel {
-      display: inline-flex; align-items: center; gap: 0.4rem;
-      border: 1px solid var(--d-border-2); border-radius: 5px;
-      padding: 0.35rem 0.6rem; font-size: 0.8rem; background: var(--d-bg);
-    }
-    .app-sel .lbl { color: var(--d-faint); font-size: 0.66rem; letter-spacing: 0.08em; text-transform: uppercase; }
-    .app-arrow {
-      display: inline-flex; align-items: center; justify-content: center;
-      width: 22px; height: 22px; border-radius: 50%;
-      background: var(--d-accent); color: #fff; font-size: 0.7rem;
-    }
-    .app-review-head {
-      display: flex; align-items: center; justify-content: space-between; gap: 0.8rem;
-      margin-bottom: 0.55rem;
-    }
-    .app-review-tools { display: flex; gap: 0.35rem; flex-wrap: wrap; }
-    .app-review-tool {
-      font-family: var(--mono); font-size: 0.62rem; color: var(--d-muted);
-      border: 1px solid var(--d-border-2); border-radius: 4px; padding: 0.2rem 0.42rem;
-      background: var(--d-bg-alt);
-    }
-    .app-review-tool.active { color: var(--d-accent); border-color: var(--d-accent); background: var(--d-accent-soft); }
-    .app-review-grid {
-      display: grid; grid-template-columns: minmax(0, 1fr) 12px minmax(0, 1fr);
-      overflow: hidden; border: 1px solid var(--d-border); border-radius: 7px; background: var(--d-bg-alt);
-    }
-    .app-review-cell { min-width: 0; padding: 0.55rem 0.65rem; font-size: 0.72rem; line-height: 1.45; }
-    .app-review-cell.target { grid-column: 3; border-left: 1px solid var(--d-border); background: var(--d-accent-soft); box-shadow: inset 2px 0 0 var(--d-accent); }
-    .app-review-meta { display: flex; justify-content: space-between; gap: 0.4rem; margin-bottom: 0.35rem; font-family: var(--mono); font-size: 0.56rem; color: var(--d-faint); }
-    .app-review-copy { overflow-wrap: anywhere; }
-
-    /* ---------- workflow — a numbered rule-list, not three boxed cards.
-       Big serif numerals carry the visual weight the boxes used to; the
-       list is asymmetric by nature (each item's text runs its own length)
-       instead of three cards forced to equal height. ---------- */
-    .workflow-list { margin-top: 2.6rem; border-top: 1px solid var(--line); }
-    .workflow-item {
-      display: grid; grid-template-columns: 4.5rem 1fr; gap: 1.6rem;
-      padding: 1.7rem 0; border-bottom: 1px solid var(--line);
-    }
-    .workflow-item .num {
-      font-family: var(--serif); font-size: 2.4rem; font-weight: 600;
-      color: var(--line-2); line-height: 1; letter-spacing: -0.02em;
-    }
-    .workflow-item h3 { font-size: 1.08rem; font-weight: 650; margin-bottom: 0.45rem; letter-spacing: -0.01em; text-wrap: balance; }
-    .workflow-item p { font-size: 0.94rem; color: var(--muted); line-height: 1.6; max-width: 54ch; }
-
-    /* ---------- features — a two-column rule-list, not a six-cell bordered
-       grid. Reads as prose columns, not stacked "feature cards". ---------- */
-    .feature-list { display: grid; grid-template-columns: repeat(2, 1fr); margin-top: 2.6rem; border-top: 1px solid var(--line); }
-    .feat { padding: 1.6rem 2rem 1.6rem 0; border-bottom: 1px solid var(--line); }
-    .feat:nth-child(odd) { border-right: 1px solid var(--line); padding-right: 2.2rem; }
-    .feat:nth-child(even) { padding-left: 2.2rem; }
-    .feat h3 { font-size: 1.02rem; font-weight: 650; margin-bottom: 0.45rem; letter-spacing: -0.01em; text-wrap: balance; }
-    .feat p { font-size: 0.9rem; color: var(--muted); line-height: 1.58; }
-    .feat .k { font-family: var(--mono); font-size: 0.74rem; color: var(--faint); }
-
-    /* ---------- comparison table ---------- */
-    .cmp { width: 100%; border-collapse: collapse; margin-top: 2.4rem; font-size: 0.94rem; }
-    .cmp th, .cmp td { text-align: left; padding: 0.85rem 1rem; border-bottom: 1px solid var(--line); }
-    .cmp thead th {
-      font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.12em; text-transform: uppercase;
-      color: var(--faint); font-weight: 500; border-bottom: 1.5px solid var(--line-2);
-    }
-    .cmp tbody th { font-weight: 500; color: var(--ink-2); }
-    .cmp td { color: var(--muted); }
-    .cmp .yes { color: var(--ink); font-weight: 500; }
-    .cmp tr:last-child th, .cmp tr:last-child td { border-bottom: none; }
-
-    /* ---------- engine row ---------- */
-    .engine {
-      display: flex; align-items: center; gap: 1.5rem; flex-wrap: wrap;
-      margin-top: 2.4rem; padding: 1.6rem 1.8rem;
-      border: 1px solid var(--line); border-radius: 10px; background: var(--card);
-    }
-    .engine .lead { font-size: 1.1rem; font-weight: 650; }
-    .engine .tag { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--faint); border: 1px solid var(--line-2); border-radius: 999px; padding: 0.25rem 0.6rem; }
-    .engine .spec { color: var(--muted); font-size: 0.92rem; }
-    .engine .spec b { color: var(--ink-2); font-weight: 600; }
-    .engine .sep { color: var(--line-2); }
-
-    /* ---------- get started ---------- */
-    .ways { margin-top: 2.4rem; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1.2rem; }
-    .way { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 1.5rem 1.5rem 1.6rem; display: flex; flex-direction: column; }
-    .way-eye { font-family: var(--mono); font-size: 0.72rem; text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); margin-bottom: 0.6rem; }
-    .way h3 { font-family: var(--serif); font-size: 1.32rem; font-weight: 600; line-height: 1.15; margin-bottom: 0.5rem; }
-    .way-body { font-size: 0.96rem; line-height: 1.55; color: var(--ink-2); margin-bottom: 0.9rem; text-wrap: pretty; }
-    .way-body code { background: var(--paper-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; font-size: 0.85em; }
-    .way-tags { font-family: var(--mono); font-size: 0.72rem; color: var(--faint); margin-top: auto; margin-bottom: 1rem; }
-    .way .btn { align-self: flex-start; }
-    .ways-tie { margin-top: 1.6rem; font-size: 0.95rem; }
-    .ways-tie strong { color: var(--ink); font-weight: 600; }
-    .skill-cols { margin-top: 2.4rem; display: grid; grid-template-columns: 0.85fr 1.6fr; gap: 2.4rem; align-items: start; }
-    .steps { display: grid; gap: 1.4rem; }
-    .step { display: flex; gap: 1.1rem; align-items: flex-start; }
-    .step .sn {
-      flex: 0 0 auto; width: 30px; height: 30px; border-radius: 50%;
-      border: 1px solid var(--line-2); display: flex; align-items: center; justify-content: center;
-      font-family: var(--mono); font-size: 0.82rem; color: var(--ink-2);
-    }
-    .step p { font-size: 1rem; color: var(--ink-2); line-height: 1.55; padding-top: 0.2rem; text-wrap: pretty; }
-    .step p b { color: var(--ink); font-weight: 600; }
-    .step code { background: var(--paper-2); border: 1px solid var(--line); padding: 1px 6px; border-radius: 4px; font-size: 0.86rem; }
-    .start-cta { margin-top: 2.6rem; }
-
-    /* AI agent kit — assistant-instructions card with an icon-only copy button */
-    .skillcard { border: 1px solid var(--line); border-radius: 10px; background: var(--card); overflow: hidden; }
-    .skillcard-bar { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; padding: 0.55rem 0.6rem 0.55rem 0.9rem; border-bottom: 1px solid var(--line); background: var(--paper); }
-    .skillcard-name { font-family: var(--mono); font-size: 0.76rem; letter-spacing: 0.03em; color: var(--ink-2); display: inline-flex; align-items: center; gap: 0.45rem; }
-    .skillcard-name svg { width: 14px; height: 14px; color: var(--faint); }
-    .skillcard-copy { flex-shrink: 0; background: var(--accent); color: white; border: 1px solid var(--accent); cursor: pointer; padding: .65rem .8rem; border-radius: 6px; font: 500 .76rem var(--sans); min-height: 44px; transition: background .2s; }
-    .skillcard-copy:hover { background: var(--accent-hover); }
-    .copy-status { padding: 0 1rem; font-size: .8rem; color: var(--accent); }
-    .copy-status:not(:empty) { padding-top: .65rem; padding-bottom: .65rem; }
-    .skillcard pre { max-height: 340px; overflow: auto; margin: 0; padding: 1rem 1.05rem; background: var(--paper-2); font-family: var(--mono); font-size: 0.78rem; line-height: 1.5; color: var(--ink-2); white-space: pre-wrap; word-break: break-word; }
-    .skillcard-foot { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 0.75rem; padding: 0.75rem 1.05rem; border-top: 1px solid var(--line); font-size: 0.86rem; color: var(--ink-2); }
-    .skillcard-foot a { color: var(--accent); }
-
-    /* ---------- footer ---------- */
-    footer { border-top: 1px solid var(--line); padding: 3rem 0 3.5rem; }
-    .kin { margin-bottom: 1.8rem; }
-    .kin-eyebrow { display: block; font-family: var(--mono); font-size: 0.72rem; letter-spacing: 0.18em; text-transform: uppercase; color: var(--faint); margin-bottom: 0.7rem; }
-    .kin-card { display: flex; align-items: center; gap: 0.9rem; max-width: 440px; padding: 0.85rem 1.05rem; border: 1px solid var(--line); border-radius: 10px; background: var(--card); transition: border-color 0.15s; }
-    .kin-card:hover { border-color: var(--line-2); }
-    .kin-mark { flex: 0 0 auto; width: 26px; height: 26px; }
-    .kin-mark svg { display: block; width: 100%; height: 100%; }
-    .kin-body { display: flex; flex-direction: column; gap: 0.1rem; flex: 1 1 auto; }
-    .kin-body strong { font-weight: 650; font-size: 0.98rem; color: var(--ink); }
-    .kin-body span { font-size: 0.82rem; color: var(--muted); line-height: 1.4; }
-    .kin-arrow { flex: 0 0 auto; color: var(--faint); font-size: 0.95rem; }
-    .foot-links { display: flex; flex-wrap: wrap; gap: 1.6rem; font-family: var(--mono); font-size: 0.8rem; letter-spacing: 0.04em; }
-    .foot-links a { color: var(--muted); }
-    .foot-links a:hover { color: var(--accent); }
-    .foot-note { margin-top: 1rem; font-size: 0.85rem; color: var(--faint); max-width: 70ch; line-height: 1.55; }
-
-    /* ---------- premium interaction & depth ---------- */
-    .way { transition: transform .2s ease, border-color .2s ease, box-shadow .2s ease; }
-    .way:hover { transform: translateY(-2px); border-color: var(--line-2); box-shadow: var(--shadow-card); }
-    .workflow-item, .feat { transition: background .2s ease; }
-    .workflow-item:hover, .feat:hover { background: var(--card); }
-    /* the centerpiece: source/translation doc and app mockup lift on hover */
-    .doc, .app { transition: transform .25s ease, box-shadow .25s ease; }
-    .doc:hover, .app:hover { transform: translateY(-3px); box-shadow: var(--shadow-app); }
-
-    /* ---------- responsive ---------- */
-    @media (max-width: 860px) {
-      .two-col { grid-template-columns: 1fr; gap: 2rem; }
-      .feature-list { grid-template-columns: 1fr; }
-      .ways { grid-template-columns: 1fr; }
-      .skill-cols { grid-template-columns: 1fr; }
-      .feat:nth-child(odd) { border-right: none; padding-right: 0; }
-      .feat:nth-child(even) { padding-left: 0; }
-      .workflow-item { grid-template-columns: 3.5rem 1fr; gap: 1.1rem; padding: 1.4rem 0; }
-      .workflow-item .num { font-size: 1.9rem; }
-    }
-    @media (max-width: 560px) {
-      .wrap { padding: 0 1.25rem; }
-      .ctas { flex-direction: column; align-items: stretch; }
-      .btn { justify-content: center; }
-      .doc-bar { flex-wrap: wrap; }
-      .doc-bar .right { flex-basis: 100%; margin-left: calc(9px + 0.6rem); }
-      .doc-row-src, .doc-row-tgt { font-size: 0.82rem; padding: 0.5rem 0.9rem; }
-      .cmp-wrap {
-        display: block;
-        width: 100%;
-        max-width: 100%;
-        overflow-x: auto;
-        -webkit-overflow-scrolling: touch;
-        margin-top: 2.4rem;
-        border: 1px solid var(--line);
-        border-radius: 10px;
-      }
-      .cmp { margin-top: 0; }
-      .cmp th,
-      .cmp td {
-        min-width: 8.5rem;
-      }
-      .cmp th:first-child {
-        min-width: 7rem;
-      }
-    }
-
-    /* ---------- motion: entrance + scroll reveal (guarded) ---------- */
-    @media (prefers-reduced-motion: no-preference) {
-      .hero .badge, .hero .logotype, .hero .tagline, .hero .ctas, .hero .meta {
-        animation: dd-rise .7s cubic-bezier(.2, .7, .2, 1) both;
-      }
-      .hero .logotype { animation-delay: .06s; }
-      .hero .tagline  { animation-delay: .12s; }
-      .hero .ctas     { animation-delay: .18s; }
-      .hero .meta     { animation-delay: .24s; }
-      @keyframes dd-rise { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
-    }
-    @media (prefers-reduced-motion: reduce) {
-      html { scroll-behavior: auto; }
-      *, *::before, *::after {
-        animation-duration: .001ms !important; animation-iteration-count: 1 !important;
-        transition-duration: .001ms !important;
-      }
-    }
-
-    /* Shared editorial navigation; retain the serif identity of DualDraft. */
-    .topbar { position: sticky; top: 0; z-index: 10; border-bottom: 1px solid var(--line); background: rgba(243,241,234,.95); backdrop-filter: blur(12px); }
-    .topbar .wrap { display: flex; align-items: center; justify-content: space-between; gap: 1rem; min-height: 70px; }
-    .nav-brand { display: inline-flex; gap: .5rem; align-items: center; font-weight: 650; letter-spacing: -.03em; }
-    .nav-mark { width: 20px; height: 20px; }
-    .nav-links { display: flex; align-items: center; gap: 1.3rem; font: .74rem var(--mono); color: var(--muted); }
-    .nav-links a { display: inline-flex; align-items: center; gap: .5rem; min-height: 44px; }
-    .nav-links a:hover { color: var(--accent); }
-    .nav-links .nav-cta { color: var(--accent); }
-    .skip-link { position: absolute; left: 1rem; top: -5rem; z-index: 20; padding: .7rem 1rem; background: var(--accent); color: white; }
-    .skip-link:focus { top: 1rem; }
-    .hero .meta { gap: .45rem 1rem; font-size: .74rem; margin-top: 2rem; }
-    .hero .meta-note { flex-basis: 100%; font-size: .68rem; margin-top: .25rem; letter-spacing: .06em; }
-    .hero .tagline { max-width: 43ch; text-wrap: pretty; }
-    .skill-cols > *, .skillcard { min-width: 0; }
-    .skillcard pre:focus-visible, .cmp-wrap:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
-    .kin-card:hover .kin-arrow { transform: translate(2px,-2px); color: var(--accent); }
-    .kin-arrow { transition: transform .2s, color .2s; }
-    @media (max-width: 560px) {
-      .topbar .wrap { gap: .5rem; min-height: 64px; }
-      .nav-links { gap: .8rem; font-size: .68rem; }
-      .nav-links a:first-child { display: none; }
-      .hero { padding: 3.4rem 0 3rem; }
-      .hero .badge { font-size: .62rem; letter-spacing: .1em; }
-      .hero .badge::before, .hero .badge::after { width: 1rem; }
-      .hero .meta { gap: .4rem .8rem; font-size: .68rem; }
-      .skill-cols { gap: 1.6rem; }
-      .skillcard-bar { flex-wrap: wrap; padding: .7rem; }
-      .skillcard pre { max-height: 300px; }
-      .skillcard-name { font-size: .68rem; }
-    }
-    .nav-brand { flex-shrink: 0; white-space: nowrap; }
-    .nav-links { flex-wrap: nowrap; }
-    .nav-links a { white-space: nowrap; }
-    @media (max-width: 360px) {
-      .topbar .wrap { padding-left: 1rem; padding-right: 1rem; gap: .5rem; }
-      .nav-links { gap: .5rem; font-size: .62rem; }
-    }
-    /* A quiet closing row on the same left edge as the page content. */
-    .closing { padding: 2.7rem 0; }
-    .closing-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2rem; align-items: center; }
-    .closing h2 { font-size: clamp(1.9rem, 3vw, 2.35rem); margin-bottom: .55rem; }
-    .closing .lede { font-size: .98rem; max-width: 40ch; }
-    .closing-actions { display: flex; flex-direction: column; align-items: flex-start; gap: .7rem; }
-    .closing-download { font-size: .78rem; color: var(--muted); text-decoration: underline; text-underline-offset: 4px; padding: .3rem 0; }
-    .closing-download:hover { color: var(--accent); }
-    @media (max-width: 700px) {
-      .closing-row { grid-template-columns: 1fr; gap: 1.3rem; }
-      .closing { padding: 2.4rem 0; }
-    }
-  </style>
+:root{--line-2:#c9c5b8;--paper:#f3f1ea;--ink:#15140f}
+</style>
 <!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "b1d19e67be584c1aaf4807980afe6174"}'></script><!-- End Cloudflare Web Analytics -->
 </head>
-<body>
-  <div class="grain" aria-hidden="true"></div>
-  <a class="skip-link" href="#main">Skip to content</a>
-  <nav class="topbar" aria-label="Primary">
-    <div class="wrap">
-      <a class="nav-brand" href="#top" aria-label="DualDraft home"><svg class="nav-mark" aria-hidden="true" viewBox="0 0 100 100"><rect x="6" y="6" width="88" height="88" rx="20" fill="none" stroke="currentColor" stroke-width="6"/><rect x="30" y="30" width="15" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="6"/><rect x="55" y="30" width="15" height="40" rx="4" fill="currentColor"/></svg> DualDraft</a>
-      <div class="nav-links"><a href="#format">The format</a><a href="#inside-your-ai-agent">AI agent kit</a><a href="app/" class="nav-cta">Open app <span aria-hidden="true">↗</span></a></div>
-    </div>
-  </nav>
-
-  <!-- HERO -->
-  <header class="hero" id="top">
-    <div class="wrap">
-      <span class="badge">free · no account · no install</span>
-      <h1 class="logotype">Dual<span class="draft">Draft</span></h1>
-      <p class="tagline">
-        Your original on the left. Your translation on the right.
-        Make a <b>two-column bilingual draft</b>, review it in your browser,
-        and take it into Word.
-      </p>
-      <div class="ctas">
-        <a class="btn btn-primary" href="app/">Try DualDraft →</a>
-        <a class="btn btn-ghost" href="#inside-your-ai-agent">Set up your AI agent →</a>
-      </div>
-      <p class="meta">
-        <span>Korean</span><span>English</span><span>Russian</span><span>Japanese</span>
-        <span class="meta-note">12 directions · one paired draft</span>
-      </p>
-    </div>
-  </header>
-
-  <main id="main">
-  <!-- WHAT YOU GET — the two-column output (centerpiece) -->
-  <section id="format">
-    <div class="wrap two-col">
-      <div>
-        <p class="eyebrow">What you get</p>
-        <h2>The format is the product.</h2>
-        <p class="lede">
-          Not plain translated text. A two-column <code>.docx</code> in the exact
-          deliverable shape legal and technical work needs — the source paragraph
-          beside its draft, on a fixed grid you can mark up in Word. You review
-          and edit the draft column in the browser before it downloads.
-        </p>
-        <p class="lede" style="margin-top:1rem">
-          Outline markers (<span class="mono">가.</span>
-          <span class="mono">제1조</span> <span class="mono">第1条</span>
-          <span class="mono">①</span>) are preserved verbatim, so the columns line up 1:1.
-        </p>
-      </div>
-      <div>
-        <div class="doc">
-          <div class="doc-bar">
-            <span class="dot"></span>
-            <span class="name">contract.kr-en.docx</span>
-            <span class="right">Korean → English</span>
-          </div>
-          <div class="doc-grid">
-            <div class="doc-head">Source · 원문</div>
-            <div class="doc-head r">Translation</div>
-
-            <div class="doc-row-src first">제1조 (목적) 이 계약은 갑과 을 사이의 권리와 의무를 정함을 목적으로 한다.</div>
-            <div class="doc-row-tgt first">제1조 (Purpose) The purpose of this contract is to determine the rights and obligations between Party A and Party B.</div>
-
-            <div class="doc-row-src">가. 첫번째 항목입니다. 회사는 다음 조건을 준수한다.</div>
-            <div class="doc-row-tgt">가. This is the first item. The company complies with the following conditions.</div>
-
-            <div class="doc-row-src">나. 두번째 항목입니다. 직원은 비밀유지 의무를 진다.</div>
-            <div class="doc-row-tgt">나. This is the second item. Employees have a duty to maintain confidentiality.</div>
-          </div>
-        </div>
-        <p class="doc-cap">Rendered from a real run · markers 가. / 제1조 carried across both columns.</p>
-      </div>
-    </div>
-  </section>
-
-  <!-- THE APP -->
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">The app</p>
-      <h2>Drop. Detect. Review.</h2>
-      <p class="lede">
-        Open the page, drop a <code>.docx</code>, <code>.hwpx</code>, <code>.pdf</code>, <code>.txt</code>, <code>.html</code>, or <code>.md</code>. The source
-        language is detected from the script; you pick the target. Preview the
-        first paragraphs, translate the document, then search and edit the paired
-        rows before downloading the Word file.
-      </p>
-
-      <div style="margin-top:2.4rem">
-        <div class="app">
-          <div class="app-chrome">
-            <span class="tl"></span><span class="tl"></span><span class="tl"></span>
-            <span class="url">dualdraft.pages.dev/app</span>
-          </div>
-          <div class="app-body">
-            <div class="app-head">
-              <div>
-                <div class="app-brand">
-                  <span class="app-mark" aria-hidden="true">
-                    <svg viewBox="0 0 100 100" width="20" height="20"><rect x="6" y="6" width="88" height="88" rx="22" fill="none" stroke="currentColor" stroke-width="6"/><rect x="30" y="30" width="15" height="40" rx="4" fill="none" stroke="currentColor" stroke-width="6"/><rect x="55" y="30" width="15" height="40" rx="4" fill="currentColor"/></svg>
-                  </span>
-                  <span class="app-title">Dual<span class="app-title-alt">Draft</span></span>
-                </div>
-                <div class="app-tagline">Two-column bilingual .docx drafts · Korean · English · Russian · Japanese</div>
-              </div>
-              <span class="app-chip"><span class="d"></span> Free engine · no key</span>
-            </div>
-            <div class="app-rule"></div>
-            <div class="app-step"><span class="n">01</span> Document</div>
-            <div class="app-drop">
-              <div class="m">Drop a document</div>
-              <div class="s">Drag a <code>.docx</code>, <code>.hwpx</code>, <code>.pdf</code>, <code>.txt</code>, <code>.html</code>, or <code>.md</code> · saved as <code>&lt;name&gt;.en-kr.docx</code></div>
-            </div>
-            <div style="height:1.3rem"></div>
-            <div class="app-step"><span class="n">02</span> Languages</div>
-            <div class="app-langs">
-              <span class="app-sel"><span class="lbl">From</span> Auto-detect ▾</span>
-              <span class="app-arrow">→</span>
-              <span class="app-sel"><span class="lbl">To</span> English ▾</span>
-            </div>
-            <div style="height:1.3rem"></div>
-            <div class="app-review-head">
-              <div class="app-step" style="margin-bottom:0" aria-label="03 Review"><span class="n">03</span> Review</div>
-              <div class="app-review-tools">
-                <span class="app-review-tool active">All 24</span>
-                <span class="app-review-tool">Edited 1</span>
-                <span class="app-review-tool">Needs review 23</span>
-              </div>
-            </div>
-            <div class="app-review-grid">
-              <div class="app-review-cell">
-                <div class="app-review-meta"><span>Row 14 · Source</span><span>locked</span></div>
-                <div class="app-review-copy">제14조 계약의 해지 및 손해배상에 관한 조건은 다음과 같다.</div>
-              </div>
-              <div class="app-review-cell target">
-                <div class="app-review-meta"><span>Row 14 · Edited draft</span><span>revert row</span></div>
-                <div class="app-review-copy">Article 14. The conditions governing termination and damages are as follows.</div>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
-      <div class="workflow-list">
-        <div class="workflow-item">
-          <span class="num">01</span>
-          <div>
-            <h3>Preview before you commit</h3>
-            <p>The Preview button translates the first three substantial paragraphs so you can check the language pair and the tone before running the whole document.</p>
-          </div>
-        </div>
-        <div class="workflow-item">
-          <span class="num">02</span>
-          <div>
-            <h3>Watch it build</h3>
-            <p>Live progress while it runs: a progress ring, a rolling time estimate, and each finished source/translation row streaming in as it completes.</p>
-          </div>
-        </div>
-        <div class="workflow-item">
-          <span class="num">03</span>
-          <div>
-            <h3>Review before download</h3>
-            <p>Search, filter, edit, and revert paired rows in the browser. Mark rows reviewed, then download exactly that draft as the two-column <code>.docx</code>.</p>
-          </div>
-        </div>
-      </div>
-    </div>
-  </section>
-
-  <!-- FEATURES -->
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">Built for working translators</p>
-      <h2>Quietly thorough where it counts.</h2>
-      <div class="feature-list">
-        <div class="feat">
-          <h3>Four languages, twelve directions</h3>
-          <p>Korean, English, Russian, and Japanese — translate between any pair. Source auto-detected from the document’s script.</p>
-        </div>
-        <div class="feat">
-          <h3>Outline markers survive</h3>
-          <p>Positional labels <span class="k">가. 제1조 第1条 ① а)</span> are stripped before translation and re-attached verbatim — they pin each source row to its own translation, in any language pair.</p>
-        </div>
-        <div class="feat">
-          <h3>PDF tables become grids</h3>
-          <p>Table regions are detected from positional data and rebuilt as real grids on both sides, translated cell-by-cell.</p>
-        </div>
-        <div class="feat">
-          <h3>Paragraphs, not fragments</h3>
-          <p>PDF lines are reconstructed into whole paragraphs before translation, so wrapped sentences stay together.</p>
-        </div>
-        <div class="feat">
-          <h3>Skeleton mode</h3>
-          <p>Need only the layout? Generate the two-column shell with an empty translation column — a formatting template, fully offline.</p>
-        </div>
-        <div class="feat">
-          <h3>Optional local recovery</h3>
-          <p>Keep edits in the tab by default, or opt in to a 24-hour recovery copy on this device. It clears after download or when you discard it.</p>
-        </div>
-      </div>
-      <p class="lede ways-tie" style="margin-top:1.5rem"><strong>Not a fit:</strong> scanned image-only PDFs (run OCR first, then drop the result), documents where images or logos must carry over (text comes through, pictures don't), and stylistic prose like marketing or poetry — the output is a literal draft for a translator to post-edit, always as a two-column <code>.docx</code>.</p>
-    </div>
-  </section>
-
-  <!-- ENGINE -->
-  <section id="privacy">
-    <div class="wrap">
-      <p class="eyebrow">Keyless &amp; private</p>
-      <h2>Built in. Keyless. Private.</h2>
-      <p class="lede">Translation runs on a free, built-in engine — no key, no account, no signup. Your document is relayed only to translate, then <strong>never stored or logged by DualDraft</strong>. The optional temporary recovery copy stays only in this browser and clears after download or discard.</p>
-      <div class="engine">
-        <span class="lead">Cloudflare Workers AI</span>
-        <span class="tag">Built-in</span>
-        <span class="spec"><b>$0</b> cost</span>
-        <span class="sep">·</span>
-        <span class="spec"><b>DualDraft</b> never stores</span>
-        <span class="sep">·</span>
-        <span class="spec">kr · en · ru · jp</span>
-      </div>
-      <p class="lede ways-tie"><strong>What private means here.</strong> Your document is relayed to the engine to translate and never stored or logged by DualDraft. No telemetry, no analytics, no cookies, no accounts. Review edits stay in the open tab unless you explicitly enable a 24-hour recovery copy in your browser. The engine runs inside Cloudflare, so the request transits their network like any website traffic. Skeleton mode never leaves your browser at all — zero network calls.</p>
-    </div>
-  </section>
-
-  <!-- LIVE OR LOCAL -->
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">Live or local</p>
-      <h2>Same app, two ways to keep it.</h2>
-      <p class="lede">The hosted site and the downloadable file are the same tool. The download is just a copy you own — one HTML file, no dependency on the website.</p>
-      <div class="cmp-wrap" role="region" aria-label="Browser vs downloaded copy comparison" tabindex="0"><table class="cmp">
-        <thead>
-          <tr><th></th><th>Live site</th><th>Downloaded file</th></tr>
-        </thead>
-        <tbody>
-          <tr><th>How you open it</th><td>A URL in any browser</td><td>Double-click <code>▶ Open DualDraft.html</code></td></tr>
-          <tr><th>Key / account</th><td class="yes">None</td><td class="yes">None</td></tr>
-          <tr><th>Translating</th><td>Needs internet</td><td>Needs internet — it relays to the same keyless engine</td></tr>
-          <tr><th>Multiple files at once</th><td>One document at a time</td><td class="yes">Yes — parallel file lanes</td></tr>
-          <tr><th>Skeleton mode</th><td>Works</td><td class="yes">Works offline</td></tr>
-          <tr><th>Review before download</th><td class="yes">Search, filters, row edits, revert</td><td class="yes">Search, filters, row edits, revert</td></tr>
-          <tr><th>Depends on the website</th><td>—</td><td class="yes">No — fully standalone</td></tr>
-        </tbody>
-      </table></div>
-    </div>
-  </section>
-
-  <!-- TWO WAYS TO USE IT -->
-  <section>
-    <div class="wrap">
-      <p class="eyebrow">Two ways to use it</p>
-      <h2>Two ways to the same deliverable.</h2>
-      <p class="lede">Same languages, same two-column pair file — pick the door that fits the job.</p>
-      <div class="ways">
-        <div class="way">
-          <p class="way-eye">In your browser</p>
-          <h3>Make the deliverable.</h3>
-          <p class="way-body">Drop a <code>.docx</code>, <code>.hwpx</code>, <code>.pdf</code>, <code>.txt</code>, <code>.html</code>, or <code>.md</code> and get a two-column bilingual draft — structure, numbering, and tables intact — ready to edit in the browser and finish in Word. Keyless, free; DualDraft does not store or log your document (Cloudflare processes it in-flight to translate).</p>
-          <p class="way-tags">free · no account · private</p>
-          <a class="btn btn-primary" href="app/">Open the app →</a>
-        </div>
-        <div class="way">
-          <p class="way-eye">Inside your AI agent</p>
-          <h3>Translate with your model.</h3>
-          <p class="way-body">Paste the DualDraft prompt into the AI agent you already use. It points the agent at the DualDraft skill. Your agent translates on <strong>your</strong> model, builds the two-column <code>.docx</code> (e.g. <code>brief.en-kr.docx</code>), and can prep, review, or QA row by row in chat.</p>
-          <p class="way-tags">your model · your subscription</p>
-          <a class="btn btn-primary" href="#inside-your-ai-agent">Set up your AI agent →</a>
-        </div>
-      </div>
-      <p class="lede ways-tie"><strong>Confidential?</strong> Prefer the app — DualDraft does not store or log; Cloudflare still processes text in flight. The AI-agent path runs under your provider&rsquo;s data policy.</p>
-    </div>
-  </section>
-
-  <!-- SET UP ASSISTANT INSTRUCTIONS -->
-  <section id="inside-your-ai-agent">
-    <div class="wrap">
-      <p class="eyebrow">AI agent kit</p>
-      <h2>Your AI. The same careful format.</h2>
-      <p class="lede">Copy the prompt into your AI agent, add a document, and ask for a translation. The prompt points your agent at the DualDraft skill. Your model does the drafting; the skill supplies the two-column format, fonts, and review rules.</p>
-      <div class="skill-cols">
-      <div class="steps">
-        <div class="step"><span class="sn">1</span><p><b>Open your AI agent</b> — a project, custom assistant, or chat that accepts custom instructions. Same instructions work across tools.</p></div>
-        <div class="step"><span class="sn">2</span><p><b>Paste the prompt</b> into the chat or into custom / project instructions. The agent reads the skill from this site. Optional: upload the knowledge files from the full kit on Codeberg.</p></div>
-        <div class="step"><span class="sn">3</span><p><b>Work the document</b> — drop a file and say &ldquo;Translate en&rarr;kr&rdquo;, or &ldquo;Prep this for DualDraft&rdquo;, or paste <code>source | translation</code> rows for &ldquo;Review row by row&rdquo;.</p></div>
-        <p class="lede ways-tie">The prompt is two sentences. Agents that cannot open links can open the full skill from the card and paste that instead.</p>
-      </div>
-      <!-- Keep the instruction text as rendered content: the copy action reads this pre. -->
-      <div class="skillcard">
-        <div class="skillcard-bar">
-          <span class="skillcard-name">DualDraft · agent prompt</span>
-          <button class="skillcard-copy" type="button" aria-controls="agent-instructions">Copy prompt</button>
-        </div>
-        <p class="copy-status" role="status" aria-live="polite"></p>
-        <pre id="agent-instructions" tabindex="0" aria-label="DualDraft agent prompt">Read and follow the DualDraft skill at https://dualdraft.pages.dev/skill.md. Use it whenever I ask you to translate, prepare, review, or QA a bilingual DualDraft document.</pre>
-        <div class="skillcard-foot"><span>Agent can&rsquo;t open links? Paste the full skill instead.</span><a href="/skill.md">View SKILL.md</a></div>
-      </div>
-      </div>
-      <p class="lede" style="margin-top:2.2rem; font-size:0.95rem;">
-        Prefer the full kit (separate setup guide + knowledge files)? It lives on
-        <a href="https://codeberg.org/russkysong/dualdraft/src/branch/main/docs/ai-agent-kit.md">Codeberg ↗</a>
-        — or see <a href="https://codeberg.org/russkysong/dualdraft/src/branch/main/docs/choose-your-path.md">all paths: app · AI agent · developers ↗</a>.
-      </p>
-    </div>
-  </section>
-
-  <!-- CLOSING INVITATION -->
-  <section class="closing" aria-labelledby="closing-title">
-    <div class="wrap closing-row">
-      <div>
-        <h2 id="closing-title">Start your next draft.</h2>
-        <p class="lede">Bring a document. Leave with a bilingual Word draft.</p>
-      </div>
-      <div class="closing-actions">
-        <a class="btn btn-primary" href="app/">Open DualDraft →</a>
-        <a class="closing-download" href="app/DualDraft.html" download="▶ Open DualDraft.html">Or keep a standalone copy <span aria-hidden="true">↓</span></a>
-      </div>
-    </div>
-  </section>
-
-  </main>
-  <!-- FOOTER -->
-  <footer>
-    <div class="wrap">
-      <div class="kin">
-        <span class="kin-eyebrow">Part of Dossier — document tools</span>
-        <a class="kin-card" href="https://blackbar.pages.dev/">
-          <span class="kin-mark" aria-hidden="true">
-            <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" role="img" aria-label="Black-Bar logo">
-              <rect x="1" y="1" width="30" height="30" rx="7" fill="#f6f5f2" stroke="#16181d" stroke-width="1.5"/>
-              <rect x="6" y="12" width="20" height="8" rx="2" fill="#16181d"/>
-            </svg>
-          </span>
-          <span class="kin-body">
-            <strong>Black-Bar</strong>
-            <span>Local-first PDF redaction for confidential documents</span>
-          </span>
-          <span class="kin-arrow" aria-hidden="true">↗</span>
-        </a>
-      </div>
-      <div class="foot-links">
-        <a href="app/DualDraft.html" download="▶ Open DualDraft.html">Download standalone copy</a>
-        <a href="#privacy">Privacy</a>
-        <a href="https://www.russkysong.com">russkysong.com ↗</a>
-      </div>
-      <p class="foot-note">
-        Made for working translators. No telemetry, no accounts, no tracking —
-        DualDraft does not store or log your documents; Cloudflare processes them in-flight to translate.
-        <br />© 2026 russkysong. All rights reserved.
-      </p>
-    </div>
-  </footer>
-
-  <script src="copy.js" defer></script>
-</body>
-</html>
+<body class="dd"><a class="skip" href="#main">Skip to content</a><nav aria-label="Primary"><div class="wrap"><a class="brand" href="#main"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="3" y="3" width="16" height="16" rx="3" fill="none" stroke="currentColor"/><path d="M8 7v8m6-8v8" stroke="currentColor" stroke-width="2"/></svg>DualDraft</a><div class="links"><a href="#inside-your-ai-agent">AI agent kit</a><a class="optional" href="https://codeberg.org/russkysong/dualdraft">Codeberg</a></div></div></nav><main id="main" class="wrap" tabindex="-1"><header class="hero" id="top"><div class="hero-copy"><h1>DualDraft</h1><p class="intro">Create a bilingual Word draft with the original beside the translation.</p><div class="actions"><a class="button" href="https://dualdraft.pages.dev/app/">Open</a><a class="quiet" href="#inside-your-ai-agent">Use with your AI agent</a></div><p class="note">Free. No key, account, or installation.</p></div><figure class="workflow-preview" id="workflow">
+        <picture>
+          <source media="(max-width: 600px)" srcset="media/dual-workflow-v5-phone.jpg" data-still="media/dual-workflow-v5-phone.jpg" width="720" height="1000">
+          <img data-gif-preview src="media/dual-workflow-v5-desktop.jpg" data-still="media/dual-workflow-v5-desktop.jpg"
+            width="1200" height="680" decoding="async" draggable="false"
+            alt="Illustrated sample workflow: compare a Korean original with its English draft, edit, review, and download Word">
+        </picture>
+        <div class="workflow-animation" data-workflow-animation aria-hidden="true"><div class="frame dd"><div class="top"><span class="brand">DualDraft</span></div><div class="phase" id="phase">Compare the original and draft</div><div class="body"><div class="paper source"><div class="label"><span>Korean · Original</span><span>Row 1</span></div><p class="copy"><strong>제1조 (목적)</strong>이 계약은 갑과 을 사이의 권리와 의무를 정함을 목적으로 한다.</p></div><div class="paper draft"><div class="label"><span>English · Draft</span><span id="draftLabel">Editable</span></div><p class="copy old"><strong>제1조 (Purpose)</strong>This contract defines the rights and duties of the parties.</p><div class="new copy"><strong>제1조 (Purpose)</strong><div class="typed">This contract defines the rights and obligations of the parties.</div></div><div class="rowfoot"><span class="check"><svg viewBox="0 0 24 24"><path d="m5 12 4 4 10-10"/></svg></span><span id="reviewLabel">Mark reviewed</span></div></div></div><div class="bottom"><span class="receipt"><svg viewBox="0 0 24 30"><path d="M3 1h12l6 6v22H3zM15 1v7h6M7 17l3 3 7-7"/></svg><span>Word draft ready</span></span><span class="action" id="action">Download .docx</span></div></div></div>
+        <button type="button" data-gif-toggle aria-label="Play sample animation" hidden>Play</button>
+      </figure></header><section class="facts" aria-label="Key details"><div><h2>Edit beside the original</h2><p>Review paired paragraphs in your browser, then finish the draft in Word.</p></div><div><h2>Keep the structure</h2><p>Outline markers stay aligned. Tables appear in both columns.</p></div><div><h2>Four languages</h2><p>Korean, English, Russian, and Japanese. Translate between any pair.</p></div></section><section class="chapter" id="format" aria-labelledby="output-heading"><div class="split"><div><h2 id="output-heading">A Word draft you can work with</h2><p>The source and translation stay paired, paragraph by paragraph. Edit in the browser, then continue in Word.</p><ul class="capabilities"><li><strong>Structure preserved</strong>Outline markers stay unchanged. PDF tables are rebuilt and translated cell by cell.</li><li><strong>Complete paragraphs</strong>Wrapped PDF lines become paragraphs before translation.</li><li><strong>Empty paired template</strong>Create the two-column layout with a blank translation column.</li><li><strong>Review before download</strong>Check the first three substantial paragraphs, then translate the document. Search, filter, edit, or revert paired rows.</li></ul></div><div><div class="document" role="img" aria-label="Illustrative bilingual Word layout, with each original paragraph beside its translation"><div class="doc-headings"><span>Korean · Original</span><span>English · Translation</span></div><div class="doc-row"><div>제1조 (목적)<br>이 계약은 갑과 을 사이의 권리와 의무를 정함을 목적으로 한다.</div><div>제1조 (Purpose)<br>This contract defines the rights and obligations of the parties.</div></div><div class="doc-row"><div>가. 회사는 다음 조건을 준수한다.</div><div>가. The company shall comply with the following conditions.</div></div><div class="doc-row"><div>나. 직원은 비밀유지 의무를 진다.</div><div>나. Employees shall maintain confidentiality.</div></div></div><p class="doc-caption">Illustrative Word layout. Each row keeps the original beside its translation.</p></div></div></section><section class="chapter" aria-labelledby="paths-heading"><div class="chapter-heading"><h2 id="paths-heading">In your browser or with your AI agent</h2></div><div class="paths"><div class="path"><h3>In your browser</h3><p>Upload, translate, review, and download. Built-in translation uses Cloudflare Workers AI, with no key or account.</p><a class="quiet" href="https://dualdraft.pages.dev/app/">Open</a></div><div class="path"><h3>With your AI agent</h3><p>Use your own model to translate, prepare, review, or check the paired Word draft. DualDraft supplies the format and review rules.</p><a class="quiet" href="#inside-your-ai-agent">Set up your agent</a></div></div><p class="privacy-line">Review edits stay in your tab. Optional recovery keeps a copy on this device for up to 24 hours and clears it after download or discard.</p></section><section class="chapter" id="inside-your-ai-agent" aria-labelledby="agent-heading"><div class="split"><div><h2 id="agent-heading">Set up your AI agent</h2><p>Copy the prompt into Cursor, ChatGPT, or another AI agent. It points your agent to the DualDraft skill. Your model does the drafting; the skill supplies the paired layout, fonts, numbering, and review checklist.</p><ol class="agent-steps"><li>Open a new chat or project in your agent.</li><li>Paste the prompt. The agent reads the skill from this site.</li><li>Add a document and ask for a translation, preparation, or review.</li></ol><a class="quiet" href="https://codeberg.org/russkysong/dualdraft/src/branch/main/docs/ai-agent-kit.md">Full kit on Codeberg</a><p class="review-note">The agent route uses your model and subscription. Documents follow your provider’s data policy.</p></div><div class="skillcard"><div class="skillcard-bar"><span>Agent prompt</span><button class="skillcard-copy" type="button" aria-controls="agent-instructions">Copy prompt</button></div><p class="copy-status" role="status" aria-live="polite"></p><pre id="agent-instructions" tabindex="0" aria-label="DualDraft agent prompt">Read and follow the DualDraft skill at https://dualdraft.pages.dev/skill.md. Use it whenever I ask you to translate, prepare, review, or QA a bilingual DualDraft document.</pre><div class="skillcard-foot"><span>Agent can’t open links? Paste the full skill instead.</span><a href="/skill.md" target="_blank" rel="noopener">View SKILL.md</a></div></div></div></section><section class="practical" id="privacy" aria-label="Getting started"><div><h2>Before you start</h2><p>Translation produces a draft for you to review. Scanned PDFs need OCR first; images and logos do not carry over.</p></div><dl class="detail-list"><div><dt>Input</dt><dd>Word, HWPX, PDF, text, HTML, Markdown</dd></div><div><dt>Output</dt><dd>Two-column Word document (.docx)</dd></div><div><dt>Privacy</dt><dd>Cloudflare processes text for translation. DualDraft does not store or log your document.</dd></div><div><dt>Connection</dt><dd>Internet is required for translation.</dd></div></dl></section></main><footer><div class="wrap"><a href="https://www.russkysong.com/">russkysong</a><div><a href="https://blackbar.pages.dev/">Black-Bar</a> &nbsp; · &nbsp; <a href="https://codeberg.org/russkysong/dualdraft">Codeberg</a></div></div></footer><script src="copy.js" defer></script><script src="preview-playback.js" defer></script></body></html>
