@@ -506,15 +506,33 @@ function emptyEngineQuality(): EngineQuality {
 }
 
 
+/** A piece that is only a clause number or enumerator ("2.2.", "(a)", "14."). */
+const ENUMERATOR_ONLY = /^(?:\(?\d+(?:\.\d+)*\.?\)?|\(?[a-zA-Z]{1,3}\)|[ivxIVX]+\.|Section\s+[\d.]+|Article\s+[\dIVX.]+)\.?$/
+/** Reference abbreviation that belongs to the number after it ("No. 272150"). */
+const NUMBER_ABBREV = /\b(?:No|Nos|Art|Sec|Secs|Para|Ch|pp?)\.$/
+
 /** Split a long legal paragraph into sentence-ish units for a last-chance
  * per-sentence ladder when the whole paragraph failed every engine.
- * Protect digit.digit decimals (0.1%) so they are not treated as sentence ends. */
+ * A Latin stop ends a sentence only when whitespace follows it, so decimals,
+ * "U.S." and "2.2.1" stay whole; CJK stops end one directly. No cut leaves a
+ * bare clause number, splits before lowercase or , ; : ) ], or separates
+ * "No." from its number. */
 export function splitSentenceUnits(text: string): string[] {
-  const protectedDecimals = text.replace(/(\d)\.(\d)/g, '$1\uE000$2')
-  const parts = protectedDecimals
-    .split(/(?<=[.!?。！？])/u)
-    .map((s) => s.replace(/\uE000/g, '.').trim())
-    .filter((s) => s.length > 0)
+  const parts: string[] = []
+  let start = 0
+  for (const m of text.matchAll(/[.!?]+["')\]]?(?=\s)|[。！？]+/gu)) {
+    const end = m.index! + m[0].length
+    const piece = text.slice(start, end).trim()
+    const after = text.slice(end).trimStart()
+    if (!after) break
+    if (ENUMERATOR_ONLY.test(piece)) continue
+    if (/^[a-z,;:)\]]/.test(after)) continue
+    if (NUMBER_ABBREV.test(piece) && /^\d/.test(after)) continue
+    if (piece) parts.push(piece)
+    start = end
+  }
+  const tail = text.slice(start).trim()
+  if (tail) parts.push(tail)
   // Short instructions still carry meaning; never discard a nonempty piece.
   // Only useful when we actually get multiple pieces.
   if (parts.length < 2) return []
