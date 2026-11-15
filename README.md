@@ -30,7 +30,7 @@ The format is the product; the machine translation is just the starting point.
 | **Input** | `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md` |
 | **Output** | Two-column bilingual `.docx`, named like `brief.kr-ru.docx` |
 | **Languages** | Korean, English, Russian, Japanese — any of the 12 directions, source auto-detected |
-| **Engine** | Built-in: Cloudflare AI for public users; optional owner-unlocked DeepL path with automatic Cloudflare AI fallback |
+| **Engine** | Built-in: Cloudflare AI for public users; optional owner-unlocked DeepL path |
 | **Setup** | None — no key, no account, no install. Both the hosted site and the downloadable file are keyless to the user |
 
 ## How to use it
@@ -83,9 +83,10 @@ copy's build date so you know how old it is.
 DeepL can't be called from a browser (no CORS), so the optional DeepL path is
 owner-unlocked through a tiny **Cloudflare Pages Function**
 (`functions/api/translate.ts`). Public users use the built-in Cloudflare AI
-engine. If the owner's unlocked DeepL path hits quota or fails, the proxy falls
-back to Cloudflare AI and the app shows a small "fallback engine used" notice.
-The browser only ever talks to this proxy; documents are relayed, never stored
+engine. If the owner's unlocked DeepL path hits quota or fails, the proxy
+returns a typed error; completed paragraphs are saved and the job resumes once
+DeepL is available. Owner documents are never silently rerouted to another
+engine. The browser only ever talks to this proxy; documents are relayed, never stored
 or logged.
 
 The public route uses Llama 3.1 8B Instruct FP8 first (low latency), Gemma 4 as an
