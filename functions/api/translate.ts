@@ -200,8 +200,16 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label = 'ai_atte
   })
 }
 
-function attemptBudgetMs(model: string): number {
-  if (model === PRIMARY_MODEL) return AI_ATTEMPT_MS.primary
+/** The primary normally answers a short clause in a few seconds. Waiting the
+ * full primary budget on a hung call made short paragraphs take 45s+ before
+ * the secondary ran, so the primary's wait scales with paragraph length. */
+const PRIMARY_MIN_MS = 12_000
+const PRIMARY_MS_PER_CHAR = 15
+
+export function attemptBudgetMs(model: string, text = ''): number {
+  if (model === PRIMARY_MODEL) {
+    return Math.min(AI_ATTEMPT_MS.primary, PRIMARY_MIN_MS + text.length * PRIMARY_MS_PER_CHAR)
+  }
   if (model === SECONDARY_MODEL) return AI_ATTEMPT_MS.secondary
   return AI_ATTEMPT_MS.floor
 }
@@ -660,7 +668,7 @@ async function callLLM(
         max_tokens: cap,
         max_completion_tokens: cap,
       }),
-      budgetMs ?? attemptBudgetMs(model),
+      budgetMs ?? attemptBudgetMs(model, text),
     )
   } catch (err) {
     if (isWorkersAiQuotaError(err)) throw new WorkersAiQuotaError(err instanceof Error ? err.message : String(err))

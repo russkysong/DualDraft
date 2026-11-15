@@ -13,6 +13,7 @@ import {
   translateParagraphs,
   type EngineQuality,
 } from '../src/engine.ts'
+import { needsRules } from './fixtures/private-parts.mts'
 
 async function waitFor(ok: () => boolean, message: string): Promise<void> {
   for (let i = 0; i < 50; i++) {
@@ -430,7 +431,7 @@ test('quality metadata reaches the engine callback', async () => {
   }
 })
 
-test('needsEngineTranslation and countTranslationWork ignore empties and marker-only rows', () => {
+test('needsEngineTranslation and countTranslationWork ignore empties and marker-only rows', needsRules, () => {
   assert.equal(needsEngineTranslation(''), false)
   assert.equal(needsEngineTranslation('   '), false)
   assert.equal(needsEngineTranslation('hello'), true)

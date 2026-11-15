@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { onRequestPost, timingSafeEqual } from '../functions/api/translate.ts'
+import { AI_ATTEMPT_MS, attemptBudgetMs, onRequestPost, timingSafeEqual } from '../functions/api/translate.ts'
 import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../src/document-extract.ts'
 import {
   MAX_IMPORT_FILES,
@@ -299,4 +299,12 @@ test('one request cannot fan out into an AI call per sentence', async () => {
   const few = countingAi()
   await onRequestPost({ request: sentencesRequest(10, '203.0.113.22'), env: { AI: few.AI } } as never)
   assert.ok(few.calls.floor >= 10, `AI calls: ${JSON.stringify(few.calls)}`)
+})
+
+test('the primary model waits less for a short paragraph than for a long one', () => {
+  const primary = '@cf/meta/llama-3.1-8b-instruct-fp8'
+  const short = attemptBudgetMs(primary, 'Come here now.')
+  assert.ok(short >= 10_000 && short < 15_000, `short wait ${short}`)
+  assert.equal(attemptBudgetMs(primary, 'x'.repeat(5_000)), AI_ATTEMPT_MS.primary)
+  assert.equal(attemptBudgetMs('@cf/google/gemma-4-26b-a4b-it', 'Come here now.'), AI_ATTEMPT_MS.secondary)
 })

@@ -5,11 +5,12 @@ import { buildBilingualDoc } from '../src/bilingual.ts'
 import { buildBilingualHtml } from '../src/bilingual-html.ts'
 import { paragraphIndentation } from '../src/indentation.ts'
 import type { SourceBlock } from '../src/document-extract.ts'
+import { needsRules } from './fixtures/private-parts.mts'
 
 const pair={ source:'jp', target:'ru' } as const
 const xmlOf=async (blocks:SourceBlock[]) => (await JSZip.loadAsync(await (await buildBilingualDoc(blocks,pair)).arrayBuffer())).file('word/document.xml')!.async('string')
 
-test('narrow table prose is left aligned without changing recovered column widths', async()=>{
+test('narrow table prose is left aligned without changing recovered column widths', needsRules, async()=>{
  const xml=await xmlOf([{kind:'table',rows:[['Item','Amount','Notes'],['Item 1','USD 12500','The supplier shall retain the delivery record.']]}])
  assert.equal((xml.match(/<w:jc w:val="left"\/>/g)??[]).length,12)
  assert.match(xml,/<w:gridCol w:w="5002"\/>/)
@@ -18,7 +19,7 @@ test('narrow table prose is left aligned without changing recovered column width
  assert.match(html,/table\.grid td \{[^}]*text-align:\s*left/)
 })
 
-test('article headings have their own left aligned paragraph and flush body on both sides', async()=>{
+test('article headings have their own left aligned paragraph and flush body on both sides', needsRules, async()=>{
  const block:SourceBlock={kind:'paragraph',marker:'第2条',text:'買主は請求書を受領する。',indent:2,paragraphIndent:{left:900,firstLine:200}}
  const xml=await xmlOf([block])
  const ps=xml.match(/<w:p[ >][\s\S]*?<\/w:p>/g)??[]
@@ -47,7 +48,7 @@ test('top-level number starts flush; no source indentation accumulates beyond on
  assert.equal(numbered.paragraphIndent?.left,1440)
 })
 
-test('typed article headings are split after DOCX import with their source emphasis intact', async()=>{
+test('typed article headings are split after DOCX import with their source emphasis intact', needsRules, async()=>{
  const { extractDocxBlocks }=await import('../src/document-extract.ts')
  const blocks=extractDocxBlocks('<w:document><w:body><w:p><w:pPr><w:jc w:val="both"/><w:ind w:left="900"/></w:pPr><w:r><w:rPr><w:b/></w:rPr><w:t>第2条 </w:t></w:r><w:r><w:rPr><w:i/></w:rPr><w:t>買主は支払う。</w:t></w:r></w:p></w:body></w:document>')
  const before=structuredClone(blocks)
@@ -64,7 +65,7 @@ test('typed article headings are split after DOCX import with their source empha
  assert.deepEqual(blocks,before)
 })
 
-test('an article prefix already repeated in the translation is placed once, while a different article reference stays in the body',async()=>{
+test('an article prefix already repeated in the translation is placed once, while a different article reference stays in the body', needsRules, async()=>{
  const source:SourceBlock[]=[{kind:'paragraph',text:'第2条 Payment'}]
  for(const marker of ['第2条','第3条']){
   const target:SourceBlock[]=[{kind:'paragraph',text:`${marker} Покупатель платит.`}]
@@ -81,7 +82,7 @@ test('an article prefix already repeated in the translation is placed once, whil
  }
 })
 
-test('automatic article numbering preserves a same-number reference in both bodies',async()=>{
+test('automatic article numbering preserves a same-number reference in both bodies', needsRules, async()=>{
  const source:SourceBlock[]=[{kind:'paragraph',text:'第2条 に基づき、買主が支払う。',marker:'第2条'}]
  const target:SourceBlock[]=[{kind:'paragraph',text:'第2条 устанавливает порядок оплаты.'}]
  const html=buildBilingualHtml(source,pair,target)
@@ -95,7 +96,7 @@ test('automatic article numbering preserves a same-number reference in both bodi
  assert.equal(paragraphIndentation({kind:'paragraph',marker:'第2条 ',text:'Payment',indent:2}),undefined)
 })
 
-test('both columns use natural spacing and retain explicit right alignment', async () => {
+test('both columns use natural spacing and retain explicit right alignment', needsRules, async () => {
   const source: SourceBlock[] = [
     { kind: 'paragraph', marker: '第2条', text: '買主は USD 12,500 を支払う。', align: 'both' },
     { kind: 'paragraph', text: '通常の段落。', align: 'both' },
@@ -138,7 +139,7 @@ async function highlightedText(source: SourceBlock[], target: SourceBlock[], lan
     .join('')
 }
 
-test('only the aligned Russian sentence is highlighted, even when the text repeats', async () => {
+test('only the aligned Russian sentence is highlighted, even when the text repeats', needsRules, async () => {
   const jpSentence = '2026年11月4日、買主は請求書を受領した後30日以内にUSD 12,500を支払う。'
   const jpRest = '数字と記号はTimes New Romanで表示する。'
   const ruSentence = '4 ноября 2026 года покупатель уплачивает 12 500 долларов США в течение 30 дней после получения счёта.'
@@ -153,7 +154,7 @@ test('only the aligned Russian sentence is highlighted, even when the text repea
   assert.ok(html.includes(`<span style="background-color:#FFFF00">${ruSentence}</span> ${ruRest} ${ruSentence}`))
 })
 
-test('only the Korean label is highlighted in Word and HTML', async () => {
+test('only the Korean label is highlighted in Word and HTML', needsRules, async () => {
   const langs = { source: 'en', target: 'kr' } as const
   const source: SourceBlock[] = [{
     kind: 'paragraph', marker: '1.', text: 'Important: The buyer shall pay in 30 days.',
@@ -165,7 +166,7 @@ test('only the Korean label is highlighted in Word and HTML', async () => {
   assert.equal(await highlightedText(source, [{ kind: 'paragraph', text: '구매자는 30일 이내에 지급해야 한다.' }], langs), '')
 })
 
-test('a fully highlighted localized heading keeps its color without spreading partial body highlights', async () => {
+test('a fully highlighted localized heading keeps its color without spreading partial body highlights', needsRules, async () => {
   const source: SourceBlock[] = [{
     kind: 'paragraph', text: '第2条 支払う。後日。',
     runs: [{ text: '第2条', highlight: 'green' }, { text: ' 支払う。', highlight: 'yellow' }, { text: '後日。' }],

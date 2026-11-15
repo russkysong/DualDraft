@@ -10,7 +10,9 @@
  * Usage: node --import tsx engine/server.mts
  * Or:    npm run engine:local
  */
+import { existsSync } from 'node:fs'
 import http from 'node:http'
+import { fileURLToPath } from 'node:url'
 import { normalizeProtectedPlaceholders, translationFidelityFailures } from '../functions/lib/translation-review.ts'
 import {
   type MtLang,
@@ -22,18 +24,47 @@ import {
   looksLikeCriticalFailure,
   normalizeNumberGrouping,
 } from '../functions/lib/mt-rules.ts'
-import {
-  NmtChildClient,
+import type { NmtChildClient } from './nmt/child.mts'
+
+/** `engine/nmt/` is the private experimental EN→KR runtime and is not in the
+ * public tree. Without it the engine serves Ollama only, and the experimental
+ * path reports itself disabled instead of failing to start. */
+const NMT_INSTALLED = existsSync(fileURLToPath(new URL('./nmt/pinned.mts', import.meta.url)))
+
+class NmtNotInstalledError extends Error {
+  code: string
+  constructor(code: string, message: string) {
+    super(message)
+    this.name = 'NmtChildError'
+    this.code = code
+  }
+}
+
+const NMT_ABSENT = {
+  NmtChildError: NmtNotInstalledError,
+  closeSharedNmtClient: () => {},
+  getSharedNmtClient: (): NmtChildClient | null => null,
+  PINNED_EXPERIMENT: 'not-installed',
+  PINNED_MODEL_ID: 'not-installed',
+  experimentalEnKoNmtEnabled: (_env?: NodeJS.ProcessEnv) => false,
+  validatePinnedNmtIdentity: () => ({
+    ok: false as const,
+    code: 'nmt_not_installed',
+    message: 'engine/nmt is not installed',
+  }),
+}
+
+const {
   NmtChildError,
   closeSharedNmtClient,
   getSharedNmtClient,
-} from './nmt/child.mts'
-import {
   PINNED_EXPERIMENT,
   PINNED_MODEL_ID,
   experimentalEnKoNmtEnabled,
   validatePinnedNmtIdentity,
-} from './nmt/pinned.mts'
+} = NMT_INSTALLED
+  ? { ...(await import('./nmt/child.mts')), ...(await import('./nmt/pinned.mts')) }
+  : NMT_ABSENT
 
 const PORT = Number(process.env.DUALDRAFT_ENGINE_PORT || 8787)
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '')

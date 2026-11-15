@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import test from 'node:test'
+import { needsRules } from './fixtures/private-parts.mts'
 
 const appUrl = new URL('../src/App.svelte', import.meta.url)
 const landingUrl = new URL('../landing/index.html', import.meta.url)
@@ -71,7 +72,7 @@ test('preview run wires the same progress/ETA loading path as full translate', a
   assert.match(app, /displayProgressPct/)
 })
 
-test('preview grid matches review minmax(0,…) pattern so long text can shrink', async () => {
+test('preview grid matches review minmax(0,…) pattern so long text can shrink', needsRules, async () => {
   const app = await readFile(appUrl, 'utf8')
   const review = await readFile(reviewUrl, 'utf8')
 

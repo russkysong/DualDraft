@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { joinLinesIntoParagraphs } from '../src/pdf-paragraphs.ts'
+import { needsRules } from './fixtures/private-parts.mts'
 
 test('press briefing: ⇒ block and - sub-bullets are separate paragraphs', () => {
   const lines = [
@@ -18,7 +19,7 @@ test('press briefing: ⇒ block and - sub-bullets are separate paragraphs', () =
   assert.ok(paras[2].startsWith('- 또한'))
 })
 
-test('press briefing: footnote lines starting with * are separate paragraphs', () => {
+test('press briefing: footnote lines starting with * are separate paragraphs', needsRules, () => {
   const lines = [
     { text: '⇒ 손 목사는 공직선거법*을 위반, 1심에서 유죄판결**을 받았음', y: 200, height: 12 },
     { text: '* 공직선거법 제85조 3항 : 누구든지 교육적ㆍ종교적', y: 170, height: 12 },
@@ -48,7 +49,7 @@ test('press briefing: ㅇ sub-bullets are separate paragraphs', () => {
   assert.ok(paras[2].startsWith('ㅇ 광주'))
 })
 
-test('title line -‘26.3.25 does not split on internal hyphen', () => {
+test('title line -‘26.3.25 does not split on internal hyphen', needsRules, () => {
   const lines = [
     { text: '-‘26.3.25(수) 매일신문 보도에 대한 설명자료 -', y: 100, height: 12 },
     { text: '□ 지난 3.24(화) 롭 맥코이 목사가 매일', y: 80, height: 12 },

@@ -3,6 +3,7 @@ import test from 'node:test'
 import type { SourceBlock } from '../src/document-extract.ts'
 import type { LangPair } from '../src/langs.ts'
 import { reviewIssues } from '../src/review-checks.ts'
+import { needsRules } from './fixtures/private-parts.mts'
 
 const pair: LangPair = { source: 'en', target: 'kr' }
 
@@ -20,7 +21,7 @@ test('an empty target is a hard warning and not also a missing-number warning', 
   assert.equal(issues[0].hard, true)
 })
 
-test('a missing number and a missing marker are hard warnings', () => {
+test('a missing number and a missing marker are hard warnings', needsRules, () => {
   const issues = reviewIssues(
     [paragraph('제1조 목적'), paragraph('The deposit is 100 won.')],
     [paragraph('Purpose'), paragraph('The deposit is due.')],

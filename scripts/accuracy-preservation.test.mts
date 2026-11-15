@@ -3,6 +3,7 @@ import test from 'node:test'
 import { looksLikeCriticalFailure, looksLikeFloorFailure } from '../functions/lib/mt-rules.ts'
 import { translateParagraphs, setMtEngineRoute } from '../src/engine.ts'
 import { normalizeProtectedPlaceholders, translationFidelityFailures } from '../functions/lib/translation-review.ts'
+import { needsRules } from './fixtures/private-parts.mts'
 
 const cases = [
   ['final reference', 'The final reference is 904217.', '최종 참조가 있다.', '최종 참조는 904217이다.', 'en', 'kr'],
@@ -30,7 +31,7 @@ const cases = [
 ] as const
 
 for (const [name,source,bad,good,from,to] of cases) {
-  test(`critical and floor paths reject ${name} loss without rejecting its correction`, () => {
+  test(`critical and floor paths reject ${name} loss without rejecting its correction`, needsRules, () => {
     for (const guard of [looksLikeCriticalFailure,looksLikeFloorFailure]) {
       assert.equal(guard(bad,source,from,to),true,`${name}: bad output accepted`)
       assert.equal(guard(good,source,from,to),false,`${name}: corrected output rejected`)

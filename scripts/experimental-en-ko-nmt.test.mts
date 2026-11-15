@@ -6,6 +6,7 @@
 import assert from 'node:assert/strict'
 import { EventEmitter } from 'node:events'
 import { describe, it, afterEach } from 'node:test'
+import { hasNmt, needsNmt } from './fixtures/private-parts.mts'
 import { PassThrough } from 'node:stream'
 import { mkdtempSync, writeFileSync, rmSync, existsSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -13,12 +14,13 @@ import { join } from 'node:path'
 
 process.env.DUALDRAFT_ENGINE_NO_LISTEN = '1'
 
-const { PINNED_MODEL_ID, experimentalEnKoNmtEnabled, validatePinnedNmtIdentity } = await import(
-  '../engine/nmt/pinned.mts'
-)
-const { NmtChildClient, NmtChildError, resetSharedNmtClientForTests } = await import(
-  '../engine/nmt/child.mts'
-)
+// engine/nmt/ is private; without it every suite below is skipped.
+const { PINNED_MODEL_ID, experimentalEnKoNmtEnabled, validatePinnedNmtIdentity } = hasNmt
+  ? await import('../engine/nmt/pinned.mts')
+  : ({} as typeof import('../engine/nmt/pinned.mts'))
+const { NmtChildClient, NmtChildError, resetSharedNmtClientForTests } = hasNmt
+  ? await import('../engine/nmt/child.mts')
+  : ({} as typeof import('../engine/nmt/child.mts'))
 const { usesExperimentalEnKoNmt, translateViaNmt } = await import('../engine/server.mts')
 
 const REAL_DIR = join(
@@ -58,7 +60,7 @@ function mockSpawn(responder: ConstructorParameters<typeof MockChild>[0]) {
   return () => new MockChild(responder) as unknown as ReturnType<typeof import('node:child_process').spawn>
 }
 
-describe('experimental EN→KR opt-in flags', () => {
+describe('experimental EN→KR opt-in flags', needsNmt, () => {
   afterEach(() => {
     delete process.env.DUALDRAFT_EXPERIMENTAL_EN_KO_NMT
     resetSharedNmtClientForTests()
@@ -78,7 +80,7 @@ describe('experimental EN→KR opt-in flags', () => {
   })
 })
 
-describe('pinned NMT identity', () => {
+describe('pinned NMT identity', needsNmt, () => {
   it('fails when artifacts are missing', () => {
     const dir = mkdtempSync(join(tmpdir(), 'dd-nmt-empty-'))
     const r = validatePinnedNmtIdentity({ DUALDRAFT_NMT_DIR: dir })
@@ -129,7 +131,7 @@ describe('pinned NMT identity', () => {
   }
 })
 
-describe('NmtChildClient with mocked spawn', () => {
+describe('NmtChildClient with mocked spawn', needsNmt, () => {
   afterEach(() => {
     resetSharedNmtClientForTests()
   })
@@ -321,7 +323,7 @@ describe('NmtChildClient with mocked spawn', () => {
   )
 })
 
-describe('translateViaNmt guards', () => {
+describe('translateViaNmt guards', needsNmt, () => {
   afterEach(() => resetSharedNmtClientForTests())
 
   for (const mode of ['fast', 'quality'] as const) {

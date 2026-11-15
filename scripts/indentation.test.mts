@@ -7,6 +7,7 @@ import { buildBilingualDoc } from '../src/bilingual.ts'
 import { buildBilingualHtml } from '../src/bilingual-html.ts'
 import { newRecoveryRecord } from '../src/review-storage.ts'
 import { cloneBlocks } from '../src/review-model.ts'
+import { needsRules } from './fixtures/private-parts.mts'
 
 const pair = { source: 'en', target: 'kr' } as const
 const source: SourceBlock[] = [
@@ -33,7 +34,7 @@ test('shared resolver caps direct formatting; flat mode never mutates source', (
   assert.deepEqual(source, before)
 })
 
-test('both DOCX columns and skeletons follow the selected mode, preserving text and tables', async () => {
+test('both DOCX columns and skeletons follow the selected mode, preserving text and tables', needsRules, async () => {
   for (const translations of [target, undefined]) {
     const original = await xmlOf(await buildBilingualDoc(source, pair, translations, 'original'))
     const flat = await xmlOf(await buildBilingualDoc(source, pair, translations, 'none'))
@@ -46,7 +47,7 @@ test('both DOCX columns and skeletons follow the selected mode, preserving text 
   }
 })
 
-test('HTML applies source indentation on both sides and preserves markers when flattened', () => {
+test('HTML applies source indentation on both sides and preserves markers when flattened', needsRules, () => {
   const original = buildBilingualHtml(source, pair, target, 'original')
   const flat = buildBilingualHtml(source, pair, target, 'none')
   assert.equal((original.match(/margin-left:18pt/g) ?? []).length, 2)
