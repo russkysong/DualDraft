@@ -509,7 +509,7 @@ function emptyEngineQuality(): EngineQuality {
 /** Split a long legal paragraph into sentence-ish units for a last-chance
  * per-sentence ladder when the whole paragraph failed every engine.
  * Protect digit.digit decimals (0.1%) so they are not treated as sentence ends. */
-function splitSentenceUnits(text: string): string[] {
+export function splitSentenceUnits(text: string): string[] {
   const protectedDecimals = text.replace(/(\d)\.(\d)/g, '$1\uE000$2')
   const parts = protectedDecimals
     .split(/(?<=[.!?。！？])/u)

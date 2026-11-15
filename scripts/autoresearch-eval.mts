@@ -4,6 +4,18 @@
  *
  * val_score (lower is better) =
  *   1000 * tests_failed + 100 * check_errors + corpus_penalties
+ *   + 0.1 * wrong_sentence_cuts + 0.3 * missed_sentence_ends
+ *
+ * wrong_sentence_cuts (owner-approved v2, 2026-11-15): the last-chance
+ * per-sentence ladder (`splitSentenceUnits`) run over every unique source in
+ * the committed CUAD legal benches. A cut is wrong when the piece before it is
+ * only a clause number or enumerator ("2.2.", "(a)", "14."), when a letter or
+ * digit follows the stop with no space ("U.S.", "2.2.1"), or when the next
+ * piece starts lowercase or with , ; : ) ] (no real sentence does), or when
+ * "No." / "Sec." and similar is cut from the number after it.
+ * missed_sentence_ends: unambiguous sentence ends (lowercase word, stop, space,
+ * capital) the splitter did not cut. Weighted 3x so a splitter that never
+ * splits (wrong 0, missed 73) scores worse than the naive baseline.
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
@@ -14,6 +26,7 @@ import { fileURLToPath } from 'node:url'
 import { detectLang } from '../src/langs.ts'
 import { extractTxtBlocks } from '../src/document-extract.ts'
 import { extractParagraphsFromPdf } from '../src/pdf.ts'
+import { splitSentenceUnits } from '../functions/api/translate.ts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -24,7 +37,67 @@ const TEST_FILES = [
   'scripts/pdf-limits.test.mts',
   'scripts/pdf-cmaps.test.mts',
   'scripts/translation-quality.test.mts',
+  // v2 gates: marker, format, layout, proxy and owner-rule tests.
+  'scripts/markers.test.mts',
+  'scripts/docx-fidelity.test.mts',
+  'scripts/format-spec.test.mts',
+  'scripts/outline-indent.test.mts',
+  'scripts/security-fixes.test.mts',
+  'scripts/no-disclaimer.test.mts',
 ]
+
+const LEGAL_BENCHES = [
+  'scripts/fixtures/en-kr-legal-bench.jsonl',
+  'scripts/fixtures/en-kr-legal-bench-independent-v1.jsonl',
+  'scripts/fixtures/en-kr-legal-bench-independent-v2.jsonl',
+]
+/** A piece that is nothing but a clause number or enumerator. */
+const ENUMERATOR_ONLY = /^(?:\(?\d+(?:\.\d+)*\.?\)?|\(?[a-zA-Z]{1,3}\)|[ivxIVX]+\.|Section\s+[\d.]+|Article\s+[\dIVX.]+)\.?$/
+
+/** Reference-numbering abbreviation right before a number ("No. 272150"). */
+const NUMBER_ABBREV = /\b(?:No|Nos|Art|Sec|Secs|Para|Ch|pp?)\.$/
+/** Unambiguous sentence end: lowercase word of 3+ letters, stop, optional
+ * closing quote/bracket, whitespace, then an optional opening quote/bracket
+ * and a capital. The splitter must cut here; a missed one counts like a wrong cut. */
+const CLEAR_BOUNDARY = /\b[a-z]{3,}([.!?])["')\]]?\s+["(\[]?[A-Z]/g
+
+async function wrongSentenceCuts(): Promise<{ cuts: number; wrong: number; missed: number }> {
+  const seen = new Set<string>()
+  let cuts = 0
+  let wrong = 0
+  let missed = 0
+  for (const rel of LEGAL_BENCHES) {
+    const raw = await readFile(join(ROOT, rel), 'utf8')
+    for (const line of raw.split('\n')) {
+      if (!line.trim()) continue
+      const source = (JSON.parse(line) as { source: string }).source
+      if (seen.has(source)) continue
+      seen.add(source)
+      const parts = splitSentenceUnits(source)
+      // Locate each cut in the source to see what follows the stop.
+      const cutEnds = new Set<number>()
+      let at = 0
+      for (let k = 0; k < parts.length - 1; k++) {
+        cuts++
+        const piece = parts[k]!
+        const end = source.indexOf(piece, at) + piece.length
+        at = end
+        cutEnds.add(end)
+        const next = parts[k + 1]!
+        // A letter or digit right after the stop ("U.S.", "2.2.1") is not a boundary;
+        // a closing quote or bracket is.
+        const glued = end < source.length && /[\p{L}\p{N}]/u.test(source[end]!)
+        const numberRef = NUMBER_ABBREV.test(piece) && /^\d/.test(next)
+        if (ENUMERATOR_ONLY.test(piece) || /^[a-z,;:)\]]/.test(next) || glued || numberRef) wrong++
+      }
+      for (const m of source.matchAll(CLEAR_BOUNDARY)) {
+        const stop = m.index! + m[0].indexOf(m[1]!)
+        if (!cutEnds.has(stop + 1) && !cutEnds.has(stop + 2)) missed++
+      }
+    }
+  }
+  return { cuts, wrong, missed }
+}
 
 const LITERARY = join(homedir(), 'Downloads', '문학_텍스트를_활용한_머신러.pdf')
 const CHICKEN = join(homedir(), 'Downloads', '20260902 치킨100.pdf')
@@ -135,10 +208,13 @@ const check = run('npm', ['run', 'check'], 120_000)
 const checkErrors = check.status === 0 ? 0 : 1
 
 const corpus = await corpusPenalties()
-const val = 1000 * testsFailed + 100 * checkErrors + corpus
+const sentences = await wrongSentenceCuts()
+const val = 1000 * testsFailed + 100 * checkErrors + corpus + 0.1 * sentences.wrong + 0.3 * sentences.missed
 
 console.log('---')
 console.log(`val_score:          ${val.toFixed(6)}`)
 console.log(`tests_failed:       ${testsFailed}`)
 console.log(`check_errors:       ${checkErrors}`)
 console.log(`corpus_penalties:   ${corpus.toFixed(6)}`)
+console.log(`wrong_sentence_cuts: ${sentences.wrong} of ${sentences.cuts}`)
+console.log(`missed_sentence_ends: ${sentences.missed}`)
