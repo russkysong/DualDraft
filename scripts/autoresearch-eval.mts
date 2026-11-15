@@ -4,7 +4,13 @@
  *
  * val_score (lower is better) =
  *   1000 * tests_failed + 100 * check_errors + corpus_penalties
- *   + 0.1 * wrong_sentence_cuts + 0.3 * missed_sentence_ends
+ *   + 0.1 * wrong_sentence_cuts + 0.3 * missed_sentence_ends + 0.5 * wrong_kr_markers
+ *
+ * wrong_kr_markers (owner-approved v3, 2026-11-15): lines in the local labeled
+ * set scripts/fixtures/kr-markers-v1.jsonl where LEADING_STRUCTURAL_MARKER
+ * strips something other than the labeled marker. Half the lines are real
+ * headings/items and half are references or numbers in prose, so a pattern
+ * that never or always matches scores badly. Skipped without the private rules.
  *
  * wrong_sentence_cuts (owner-approved v2, 2026-11-15): the last-chance
  * per-sentence ladder (`splitSentenceUnits`) run over every unique source in
@@ -27,6 +33,8 @@ import { detectLang } from '../src/langs.ts'
 import { extractTxtBlocks } from '../src/document-extract.ts'
 import { extractParagraphsFromPdf } from '../src/pdf.ts'
 import { splitSentenceUnits } from '../functions/api/translate.ts'
+import { LEADING_STRUCTURAL_MARKER } from '../src/markers.ts'
+import { hasPrivateRules } from './fixtures/private-parts.mts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -53,6 +61,25 @@ const LEGAL_BENCHES = [
 ]
 /** A piece that is nothing but a clause number or enumerator. */
 const ENUMERATOR_ONLY = /^(?:\(?\d+(?:\.\d+)*\.?\)?|\(?[a-zA-Z]{1,3}\)|[ivxIVX]+\.|Section\s+[\d.]+|Article\s+[\dIVX.]+)\.?$/
+
+/** Labeled Korean legal lines: the leading marker the engine should strip, or
+ * "" when the line opens with a reference or a number in prose. Local fixture
+ * (gitignored); the term needs the private rules, since the public stub has no
+ * Korean markers. */
+const KR_MARKERS = 'scripts/fixtures/kr-markers-v1.jsonl'
+
+async function wrongKoreanMarkers(): Promise<{ lines: number; wrong: number } | null> {
+  if (!hasPrivateRules || !existsSync(join(ROOT, KR_MARKERS))) return null
+  let lines = 0
+  let wrong = 0
+  for (const line of (await readFile(join(ROOT, KR_MARKERS), 'utf8')).split('\n')) {
+    if (!line.trim()) continue
+    const { text, marker } = JSON.parse(line) as { text: string; marker: string }
+    lines++
+    if ((text.match(LEADING_STRUCTURAL_MARKER)?.[0].trim() ?? '') !== marker) wrong++
+  }
+  return { lines, wrong }
+}
 
 /** Reference-numbering abbreviation right before a number ("No. 272150"). */
 const NUMBER_ABBREV = /\b(?:No|Nos|Art|Sec|Secs|Para|Ch|pp?)\.$/
@@ -211,7 +238,9 @@ const checkErrors = check.status === 0 ? 0 : 1
 
 const corpus = await corpusPenalties()
 const sentences = await wrongSentenceCuts()
-const val = 1000 * testsFailed + 100 * checkErrors + corpus + 0.1 * sentences.wrong + 0.3 * sentences.missed
+const krMarkers = await wrongKoreanMarkers()
+const val =
+  1000 * testsFailed + 100 * checkErrors + corpus + 0.1 * sentences.wrong + 0.3 * sentences.missed + 0.5 * (krMarkers?.wrong ?? 0)
 
 console.log('---')
 console.log(`val_score:          ${val.toFixed(6)}`)
@@ -220,3 +249,4 @@ console.log(`check_errors:       ${checkErrors}`)
 console.log(`corpus_penalties:   ${corpus.toFixed(6)}`)
 console.log(`wrong_sentence_cuts: ${sentences.wrong} of ${sentences.cuts}`)
 console.log(`missed_sentence_ends: ${sentences.missed}`)
+console.log(`wrong_kr_markers:   ${krMarkers ? `${krMarkers.wrong} of ${krMarkers.lines}` : 'skipped'}`)

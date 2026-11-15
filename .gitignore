@@ -35,6 +35,7 @@ dist-ssr
 /stages/*/output/**
 !/stages/*/output/.gitkeep
 /scripts/fixtures/en-kr-*
+/scripts/fixtures/kr-*
 
 # EN-KR research / training tooling and private packaging stay local.
 /scripts/en-kr-*
