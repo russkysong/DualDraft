@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AI_ATTEMPT_MS, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
+import { AI_ATTEMPT_MS, HEDGE_AFTER, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
 import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../src/document-extract.ts'
 import {
   MAX_IMPORT_FILES,
@@ -345,4 +345,77 @@ test('a primary that loops to its cap hands the paragraph to the secondary', asy
   assert.equal(body.quality.routes.secondary, 1)
   assert.equal(caps['llama-3.1-8b-instruct-fp8'], 256)
   assert.equal(caps['gemma-4-26b-a4b-it'], 1024)
+})
+
+/** Fake Workers AI where each chat model answers after a set delay; `null`
+ * delay means the call never settles (a stall). Counts calls per model. */
+function timedAi(delays: { llama: number | null; gemma: number | null }) {
+  const calls = { llama: 0, gemma: 0 }
+  const AI = {
+    run(model: string) {
+      const key = model.includes('llama') ? 'llama' : 'gemma'
+      calls[key]++
+      const delay = delays[key]
+      const reply = { choices: [{ message: { content: key === 'llama' ? '지금 와.' : '지금 이리 와.' }, finish_reason: 'stop' }] }
+      if (delay === null) return new Promise(() => {})
+      return new Promise((resolve) => setTimeout(() => resolve(reply), delay))
+    },
+  }
+  return { calls, AI }
+}
+
+async function hedgeRun(ai: { AI: unknown }, ip: string, mode?: 'fast') {
+  const savedHedge = HEDGE_AFTER.ms
+  const savedPrimary = AI_ATTEMPT_MS.primary
+  HEDGE_AFTER.ms = 30
+  AI_ATTEMPT_MS.primary = 400
+  try {
+    const started = Date.now()
+    const response = await onRequestPost({
+      request: new Request('https://dualdraft.test/api/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
+        body: JSON.stringify({ texts: ['Come here now.'], source: 'en', target: 'kr', ...(mode ? { mode } : {}) }),
+      }),
+      env: { AI: ai.AI },
+    } as never)
+    const body = (await response.json()) as { translations: string[]; quality: { routes: Record<string, number> } }
+    return { status: response.status, body, ms: Date.now() - started }
+  } finally {
+    HEDGE_AFTER.ms = savedHedge
+    AI_ATTEMPT_MS.primary = savedPrimary
+  }
+}
+
+test('a stalled primary is overtaken by the secondary instead of waiting out its budget', async () => {
+  const ai = timedAi({ llama: null, gemma: 10 })
+  const { status, body, ms } = await hedgeRun(ai, '203.0.113.41')
+  assert.equal(status, 200)
+  assert.equal(body.translations[0], '지금 이리 와.')
+  assert.deepEqual(body.quality.routes, { primary: 0, secondary: 1, floor: 0 })
+  assert.ok(ms < 300, `took ${ms}ms; should not wait for the 400ms primary budget`)
+  assert.deepEqual(ai.calls, { llama: 1, gemma: 1 })
+})
+
+test('a fast primary never starts the secondary', async () => {
+  const ai = timedAi({ llama: 5, gemma: 5 })
+  const { body } = await hedgeRun(ai, '203.0.113.42')
+  assert.equal(body.translations[0], '지금 와.')
+  assert.equal(body.quality.routes.primary, 1)
+  assert.deepEqual(ai.calls, { llama: 1, gemma: 0 })
+})
+
+test('a slow primary that still answers first keeps the primary route', async () => {
+  const ai = timedAi({ llama: 60, gemma: 300 })
+  const { body } = await hedgeRun(ai, '203.0.113.43')
+  assert.equal(body.translations[0], '지금 와.')
+  assert.deepEqual(body.quality.routes, { primary: 1, secondary: 0, floor: 0 })
+  assert.deepEqual(ai.calls, { llama: 1, gemma: 1 })
+})
+
+test('fast mode never hedges to the secondary', async () => {
+  const ai = timedAi({ llama: 60, gemma: 5 })
+  const { body } = await hedgeRun(ai, '203.0.113.44', 'fast')
+  assert.equal(body.translations[0], '지금 와.')
+  assert.deepEqual(ai.calls, { llama: 1, gemma: 0 })
 })

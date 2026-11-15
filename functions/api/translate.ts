@@ -554,11 +554,13 @@ async function callWorkersAI(
       }
       let s: string | null
       try {
-        s = await callLLM(boundAi, PRIMARY_MODEL, text, source, target, undefined, mode)
-        if (s !== null) quality.routes.primary++
-        if (mode === 'quality' && s === null) {
-          s = await callLLM(boundAi, SECONDARY_MODEL, text, source, target, undefined, mode)
-          if (s !== null) quality.routes.secondary++
+        if (mode === 'quality') {
+          const hedged = await hedgedLLM(boundAi, text, source, target, mode)
+          s = hedged?.text ?? null
+          if (hedged) quality.routes[hedged.route]++
+        } else {
+          s = await callLLM(boundAi, PRIMARY_MODEL, text, source, target, undefined, mode)
+          if (s !== null) quality.routes.primary++
         }
         if (mode === 'quality' && s === null) {
           const units =
@@ -627,6 +629,63 @@ async function callWorkersAI(
   if (quality.routes.floor > maxFloor) return { ok: false, reason: 'engine_degraded', detail: 'floor_over_cap' }
   quality.degraded = quality.routes.floor > 0
   return { ok: true, translations: out, quality }
+}
+
+/** How long the primary runs alone before the secondary starts alongside it.
+ * The primary normally answers in 2–4 s; on a stall it would hold the
+ * paragraph for its whole wall budget before the secondary even began.
+ * Mutable so tests can shorten it. */
+export const HEDGE_AFTER = { ms: 5_000 }
+
+type Settled = { route: 'primary' | 'secondary'; text: string | null; error?: unknown }
+
+/** Primary first; if it has not answered within HEDGE_AFTER, race the
+ * secondary against it and take the first usable translation. Each model is
+ * still called at most once per paragraph, so the subrequest bound is the
+ * same as the sequential ladder. A quota error is rethrown only when no model
+ * produced a translation. */
+async function hedgedLLM(
+  ai: AiBinding,
+  text: string,
+  source: Lang,
+  target: Lang,
+  mode: MtMode,
+): Promise<{ text: string; route: 'primary' | 'secondary' } | null> {
+  const settle = (route: Settled['route'], p: Promise<string | null>): Promise<Settled> =>
+    p.then(
+      (t) => ({ route, text: t }),
+      (error: unknown) => ({ route, text: null, error }),
+    )
+  const startSecondary = () => settle('secondary', callLLM(ai, SECONDARY_MODEL, text, source, target, undefined, mode))
+  const primary = settle('primary', callLLM(ai, PRIMARY_MODEL, text, source, target, undefined, mode))
+
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const early = await Promise.race([
+    primary,
+    new Promise<null>((resolve) => {
+      timer = setTimeout(() => resolve(null), HEDGE_AFTER.ms)
+    }),
+  ])
+  if (timer !== undefined) clearTimeout(timer)
+
+  let pending: Promise<Settled>[]
+  if (early) {
+    if (early.text !== null) return { text: early.text, route: 'primary' }
+    if (early.error !== undefined) throw early.error
+    pending = [startSecondary()]
+  } else {
+    pending = [primary, startSecondary()]
+  }
+
+  let firstError: unknown
+  while (pending.length > 0) {
+    const { s, i } = await Promise.race(pending.map((p, i) => p.then((s) => ({ s, i }))))
+    pending.splice(i, 1)
+    if (s.text !== null) return { text: s.text, route: s.route }
+    if (s.error !== undefined && firstError === undefined) firstError = s.error
+  }
+  if (firstError !== undefined) throw firstError
+  return null
 }
 
 /** Canonical Korean / Russian Bible edition names used in LLM instructions. */
