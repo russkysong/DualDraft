@@ -87,8 +87,9 @@ export interface EngineOptions {
   onProgress?: (done: number, total: number) => void
   /** Fires once per completed *engine* unit (not empty/marker passthroughs). */
   onItem?: (info: { index: number; source: string; translation: string }) => void
-  /** Fires after each batch with the engine that actually served it — lets
-   * the UI surface "translated via fallback engine" honestly. */
+  /** Fires after each batch with the engine that actually served it and the
+   * Workers AI route totals. `fallback` is legacy: the current proxy never
+   * sends it, because a DeepL failure is a typed error. */
   onEngine?: (engine: EngineId, fallback?: EngineFallback, quality?: EngineQuality) => void
 }
 

@@ -9,8 +9,8 @@
  *               mode?: 'fast' | 'quality' }
  *             optional header X-DD-Unlock: <token>
  *   response: { translations: string[], engine: 'deepl' | 'workers-ai',
- *               fallback?: { from: 'deepl', reason },
  *               quality?: { routes, ... } }
+ *   A DeepL failure returns a typed error; it never falls back to Workers AI.
  *
  * Engine policy:
  *   - DeepL is used ONLY for requests carrying X-DD-Unlock matching the
