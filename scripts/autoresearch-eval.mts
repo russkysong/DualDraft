@@ -8,7 +8,7 @@
  *
  * wrong_sentence_cuts (owner-approved v2, 2026-11-15): the last-chance
  * per-sentence ladder (`splitSentenceUnits`) run over every unique source in
- * the committed CUAD legal benches. A cut is wrong when the piece before it is
+ * the local CUAD legal benches (gitignored; skipped when absent). A cut is wrong when the piece before it is
  * only a clause number or enumerator ("2.2.", "(a)", "14."), when a letter or
  * digit follows the stop with no space ("U.S.", "2.2.1"), or when the next
  * piece starts lowercase or with , ; : ) ] (no real sentence does), or when
@@ -67,6 +67,8 @@ async function wrongSentenceCuts(): Promise<{ cuts: number; wrong: number; misse
   let wrong = 0
   let missed = 0
   for (const rel of LEGAL_BENCHES) {
+    // Benches are gitignored local fixtures; skip absent ones like the corpus files.
+    if (!existsSync(join(ROOT, rel))) continue
     const raw = await readFile(join(ROOT, rel), 'utf8')
     for (const line of raw.split('\n')) {
       if (!line.trim()) continue
