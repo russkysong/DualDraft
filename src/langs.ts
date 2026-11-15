@@ -156,12 +156,3 @@ export function segmentByScript(text: string): { cjk: boolean; text: string }[] 
   if (buf) out.push({ cjk: kind ?? false, text: buf }) // all-whitespace → Latin
   return out
 }
-
-/** Resolve the effective directed pair for a source pick (or 'auto' + detected
- * language) and the user's target pick. A target that collides with the source
- * falls back to Korean for English sources, else English. */
-export function resolvePair(sourceChoice: 'auto' | Lang, detected: Lang | null, targetChoice: Lang): LangPair {
-  const source: Lang = sourceChoice === 'auto' ? (detected ?? 'kr') : sourceChoice
-  const target: Lang = targetChoice !== source ? targetChoice : source === 'en' ? 'kr' : 'en'
-  return { source, target }
-}

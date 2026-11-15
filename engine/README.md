@@ -49,7 +49,7 @@ curl -s http://127.0.0.1:8787/health
 ## Experimental private EN→KR (opt-in)
 
 **Not a release.** Opt-in private preview of the pinned `data-v3-clean-plain@800`
-CTranslate2 model for Local `en`→`kr` only. Semantic fidelity is unverified.
+CTranslate2 model for Local `en`→`kr` only.
 Agenda A quality gates remain FAIL / UNMEASURED. Public deployment stays blocked.
 
 Prerequisites:

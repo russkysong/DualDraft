@@ -50,7 +50,7 @@ test('canceling replacement preserves an edited review and its recovery copy', a
   let cleared = false
   const draft = [{ kind: 'paragraph', text: 'Edited draft' }]
   const state = await appHandlers(['resetDoc'], {
-    ...Object.fromEntries('currentFile outputBase detected blocks preview recoveryStatus pendingRecovery recoveryTimer error liveItems recentCompletions jobStartMs engineUsed fallbackInfo floorUsed jobPhase lastDownloadName thumbUrl parseProgress translated paused'.split(' ').map((key) => [key, null])),
+    ...Object.fromEntries('currentFile outputBase detected blocks preview recoveryStatus pendingRecovery recoveryTimer error liveItems recentCompletions jobStartMs engineUsed floorUsed jobPhase lastDownloadName thumbUrl parseProgress translated paused'.split(' ').map((key) => [key, null])),
     reviewBlocks: draft, originalReviewBlocks: [{ kind: 'paragraph', text: 'Machine draft' }],
     reviewedBlocks: new Set([0]), fileName: 'sample.txt', recoveryEnabled: true,
     confirm: () => false, clearReviewRecovery: async () => { cleared = true },

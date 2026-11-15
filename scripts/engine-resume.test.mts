@@ -420,7 +420,7 @@ test('quality metadata reaches the engine callback', async () => {
   try {
     const out = await translateParagraphs(['hello'], {
       pair: { source: 'en', target: 'kr' },
-      onEngine: (_engine, _fallback, value) => {
+      onEngine: (_engine, value) => {
         seen = value
       },
     })

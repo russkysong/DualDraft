@@ -59,11 +59,6 @@ class LocalFidelityError extends TranslationServiceError {
 
 export type EngineId = 'deepl' | 'workers-ai' | 'local'
 
-export interface EngineFallback {
-  from: 'deepl'
-  reason: 'quota' | 'rate_limited' | 'error'
-}
-
 export interface EngineQuality {
   primaryModel: string
   secondaryModel: string
@@ -88,9 +83,9 @@ export interface EngineOptions {
   /** Fires once per completed *engine* unit (not empty/marker passthroughs). */
   onItem?: (info: { index: number; source: string; translation: string }) => void
   /** Fires after each batch with the engine that actually served it and the
-   * Workers AI route totals. `fallback` is legacy: the current proxy never
-   * sends it, because a DeepL failure is a typed error. */
-  onEngine?: (engine: EngineId, fallback?: EngineFallback, quality?: EngineQuality) => void
+   * Workers AI route totals. A DeepL failure is a typed error, never a
+   * silent switch to another engine. */
+  onEngine?: (engine: EngineId, quality?: EngineQuality) => void
 }
 
 /** Where the proxy lives. Same-origin when served over http(s); the hosted
@@ -172,7 +167,6 @@ const MAX_PROXY_BATCH_CONCURRENCY = 1
 interface TranslateResponse {
   translations: string[]
   engine: EngineId
-  fallback?: EngineFallback
   quality?: EngineQuality
 }
 
@@ -397,7 +391,7 @@ export async function translateParagraphs(
     // A response may arrive just as another worker fails or the user cancels.
     // Do not publish results from an aborted run even if fetch has completed.
     if (batchSignal.aborted) throw new DOMException('Aborted', 'AbortError')
-    onEngine?.(res.engine, res.fallback, res.quality)
+    onEngine?.(res.engine, res.quality)
     for (let k = 0; k < b.length; k++) {
       if (batchSignal.aborted) throw new DOMException('Aborted', 'AbortError')
       const { idx, part } = b[k]

@@ -30,7 +30,6 @@
     setMtEngineRoute,
     setMtModeRoute,
     type EngineId,
-    type EngineFallback,
     type EngineQuality,
   } from './engine'
   import {
@@ -393,21 +392,19 @@
     }
   }
 
-  /** Which engine actually served the current/last run. Public runs use
-   * Cloudflare AI; the owner's unlocked DeepL path may fall back to it when
-   * DeepL is exhausted or unavailable. Drives the progress label and notice. */
+  /** Which engine actually served the current/last run: Cloudflare AI for
+   * public runs, DeepL on the owner's unlocked path, or Local. Drives the
+   * progress label. */
   let engineUsed = $state<EngineId | null>(null)
-  let fallbackInfo = $state<EngineFallback | null>(null)
   let floorUsed = $state(false)
   let experimentalNmt = $state(false)
-  function noteEngine(engine: EngineId, fallback?: EngineFallback, quality?: EngineQuality) {
+  function noteEngine(engine: EngineId, quality?: EngineQuality) {
     engineUsed = engine
-    if (fallback) fallbackInfo = fallback
     if (quality?.degraded) floorUsed = true
     experimentalNmt = !!quality?.experimental
   }
   /** Engine label for the progress header. DeepL on the owner's unlocked
-   * path; Cloudflare AI for public translation and DeepL fallback. */
+   * path; Cloudflare AI for public translation. */
   let engineLabel = $derived.by((): string =>
     engineUsed === 'deepl'
       ? 'DeepL'
@@ -742,7 +739,6 @@
     recentCompletions = []
     jobStartMs = null
     engineUsed = null
-    fallbackInfo = null
     floorUsed = false
     experimentalNmt = false
     jobPhase = null
@@ -800,7 +796,6 @@
     originalReviewBlocks = null
     reviewedBlocks = new Set()
     engineUsed = null
-    fallbackInfo = null
     // On a fresh (non-resume) start, reset accumulated translations and paused state.
     if (!isResume) {
       translated = new Map()
@@ -1218,7 +1213,7 @@
         {
           pair,
           signal: ab.signal,
-          onEngine: (engine, _fallback, quality) => ctrl.noteEngine(engine, quality),
+          onEngine: (engine, quality) => ctrl.noteEngine(engine, quality),
           onProgress: (done, t) => ctrl.noteProgress(done, t),
           onItem: (info) => {
             acc.set(info.index, info.translation)
@@ -1407,7 +1402,7 @@
       const translations = await translateParagraphs(sample, {
         pair: j.pair,
         signal: ab.signal,
-        onEngine: (engine, _fallback, quality) => ctrl.noteEngine(engine, quality),
+        onEngine: (engine, quality) => ctrl.noteEngine(engine, quality),
         onProgress: (done, total) => ctrl.noteProgress(Math.min(done, total), total),
         onItem: (info) => ctrl.noteItem(info),
       })
@@ -2026,27 +2021,12 @@
       <p class="action-hint">{disabledReason()}</p>
     {/if}
 
-    <!-- Honest engine notice when a preferred engine fell through. Amber, not
-         red — the document is complete. -->
-    {#if fallbackInfo}
-      <section class="fallback-note" role="status">
-        <strong>Fallback engine used.</strong>
-        {#if fallbackInfo.reason === 'quota'}
-          The monthly DeepL quota is exhausted — paragraphs were translated with the free Cloudflare AI engine instead.
-        {:else if fallbackInfo.reason === 'rate_limited'}
-          DeepL was rate-limited — the free Cloudflare AI engine handled some paragraphs.
-        {:else}
-          DeepL was unavailable — the free Cloudflare AI engine handled some paragraphs.
-        {/if}
-      </section>
-    {/if}
-
     {#if (jobPhase === 'review' || jobPhase === 'building') && reviewBlocks && originalReviewBlocks && fileName}
       {#if experimentalNmt}
-        <p class="fallback-note" role="status">Experimental local EN→KR NMT draft. Semantic fidelity is unverified — not a release. Review before use.</p>
+        <p class="fallback-note" role="status">Experimental local EN→KR NMT draft.</p>
       {/if}
       {#if floorUsed}
-        <p class="fallback-note" role="status">Emergency translation model used for some rows. Review those rows carefully.</p>
+        <p class="fallback-note" role="status">Emergency translation model used for some rows.</p>
       {/if}
       <ReviewWorkspace
         sourceBlocks={blocks}
@@ -2938,7 +2918,7 @@
     line-height: 1.5;
   }
 
-  /* Non-blocking notice when Cloudflare AI served an owner-unlocked fallback.
+  /* Non-blocking engine notice (experimental route, emergency-model rows).
      An editorial margin note, not an alarm box — the document is complete. */
   .fallback-note {
     margin: 0.7rem 0 0.25rem;
@@ -2949,10 +2929,6 @@
     background: var(--bg-alt);
     border: 1px solid var(--border);
     border-radius: 0 var(--r-md) var(--r-md) 0;
-  }
-  .fallback-note strong {
-    color: var(--text);
-    font-weight: 600;
   }
 
   /* ============================================================

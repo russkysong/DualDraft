@@ -550,7 +550,7 @@ async function nmtHealthPayload(): Promise<Record<string, unknown>> {
         modelBinSha256: nmt!.modelBinSha256,
         experiment: PINNED_EXPERIMENT,
         experimental: true,
-        note: 'Experimental draft route — semantic fidelity unverified. Not a release.',
+        note: 'Experimental draft route. Not a release.',
       },
     }
   } catch (e) {
@@ -675,7 +675,7 @@ export const server = http.createServer(async (req, res) => {
           degraded: false,
           experimental: true,
           experiment: PINNED_EXPERIMENT,
-          note: 'Experimental NMT draft — semantic fidelity unverified. Not a release.',
+          note: 'Experimental NMT draft. Not a release.',
         },
       })
       return
