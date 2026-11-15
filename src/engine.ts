@@ -121,10 +121,6 @@ export function setMtModeRoute(mode: MtModeRoute): void {
   mtModeRoute = mode === 'fast' ? 'fast' : 'quality'
 }
 
-export function getMtModeRoute(): MtModeRoute {
-  return mtModeRoute
-}
-
 export function apiBase(route: MtEngineRoute = mtEngineRoute): string {
   if (route === 'local') return LOCAL_ENGINE_BASE
   return typeof window !== 'undefined' && window.location.protocol === 'file:' ? HOSTED_BASE : ''
