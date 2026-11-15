@@ -206,6 +206,23 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, label = 'ai_atte
 const PRIMARY_MIN_MS = 12_000
 const PRIMARY_MS_PER_CHAR = 15
 
+/** Output token cap for one chat call. Generous (only caps, doesn't bill):
+ * 4 tokens per source char covers CJK→Latin expansion on long legal clauses.
+ * A model stuck in a repetition loop generates until this cap, so the floor
+ * sets how long a looping short paragraph holds the primary. 256 tokens is
+ * still several times a real translation of a sub-256-char paragraph, and a
+ * hit ends as `finish_reason: length`, which hands off to the secondary. The
+ * secondary keeps the 1024 floor. */
+const PRIMARY_MIN_OUTPUT_TOKENS = 256
+const MIN_OUTPUT_TOKENS = 1024
+const MAX_OUTPUT_TOKENS = 8192
+const OUTPUT_TOKENS_PER_CHAR = 4
+
+export function outputTokenCap(model: string, text: string): number {
+  const floor = model === PRIMARY_MODEL ? PRIMARY_MIN_OUTPUT_TOKENS : MIN_OUTPUT_TOKENS
+  return Math.min(MAX_OUTPUT_TOKENS, Math.max(floor, text.length * OUTPUT_TOKENS_PER_CHAR))
+}
+
 export function attemptBudgetMs(model: string, text = ''): number {
   if (model === PRIMARY_MODEL) {
     return Math.min(AI_ATTEMPT_MS.primary, PRIMARY_MIN_MS + text.length * PRIMARY_MS_PER_CHAR)
@@ -648,9 +665,7 @@ async function callLLM(
   budgetMs?: number,
   mode: MtMode = 'quality',
 ): Promise<string | null> {
-  // Generous output cap (only caps, doesn't bill): size for CJK→latin
-  // expansion so long legal clauses are not truncated.
-  const cap = Math.min(8192, Math.max(1024, text.length * 4))
+  const cap = outputTokenCap(model, text)
   let result: Awaited<ReturnType<AiBinding['run']>>
   try {
     result = await withTimeout(

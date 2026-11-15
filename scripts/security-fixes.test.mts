@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AI_ATTEMPT_MS, attemptBudgetMs, onRequestPost, timingSafeEqual } from '../functions/api/translate.ts'
+import { AI_ATTEMPT_MS, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
 import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../src/document-extract.ts'
 import {
   MAX_IMPORT_FILES,
@@ -307,4 +307,42 @@ test('the primary model waits less for a short paragraph than for a long one', (
   assert.ok(short >= 10_000 && short < 15_000, `short wait ${short}`)
   assert.equal(attemptBudgetMs(primary, 'x'.repeat(5_000)), AI_ATTEMPT_MS.primary)
   assert.equal(attemptBudgetMs('@cf/google/gemma-4-26b-a4b-it', 'Come here now.'), AI_ATTEMPT_MS.secondary)
+})
+
+test('a short paragraph caps primary output low so a repetition loop ends fast', () => {
+  const primary = '@cf/meta/llama-3.1-8b-instruct-fp8'
+  const secondary = '@cf/google/gemma-4-26b-a4b-it'
+  assert.equal(outputTokenCap(primary, 'Come here now.'), 256)
+  assert.equal(outputTokenCap(secondary, 'Come here now.'), 1024)
+  // From 256 chars up, both models get the unchanged 4-per-char cap.
+  assert.equal(outputTokenCap(primary, 'x'.repeat(300)), 1200)
+  assert.equal(outputTokenCap(secondary, 'x'.repeat(300)), 1200)
+  assert.equal(outputTokenCap(primary, 'x'.repeat(5_000)), 8192)
+})
+
+test('a primary that loops to its cap hands the paragraph to the secondary', async () => {
+  const caps: Record<string, number> = {}
+  const AI = {
+    async run(model: string, input: { max_tokens?: number }) {
+      caps[model.split('/').pop()!] = input.max_tokens!
+      if (model.includes('llama')) {
+        return { choices: [{ message: { content: 'loop loop loop' }, finish_reason: 'length' }] }
+      }
+      return { choices: [{ message: { content: '지금 이리 와.' }, finish_reason: 'stop' }] }
+    },
+  }
+  const response = await onRequestPost({
+    request: new Request('https://dualdraft.test/api/translate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.31' },
+      body: JSON.stringify({ texts: ['Come here now.'], source: 'en', target: 'kr' }),
+    }),
+    env: { AI },
+  } as never)
+  assert.equal(response.status, 200)
+  const body = (await response.json()) as { translations: string[]; quality: { routes: Record<string, number> } }
+  assert.equal(body.translations[0], '지금 이리 와.')
+  assert.equal(body.quality.routes.secondary, 1)
+  assert.equal(caps['llama-3.1-8b-instruct-fp8'], 256)
+  assert.equal(caps['gemma-4-26b-a4b-it'], 1024)
 })
