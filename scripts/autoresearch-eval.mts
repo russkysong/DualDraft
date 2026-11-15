@@ -5,6 +5,11 @@
  * val_score (lower is better) =
  *   1000 * tests_failed + 100 * check_errors + corpus_penalties
  *   + 0.1 * wrong_sentence_cuts + 0.3 * missed_sentence_ends + 0.5 * wrong_kr_markers
+ *   + 0.5 * wrong_ja_markers + 0.5 * wrong_ru_markers
+ *
+ * wrong_ja_markers (owner-approved v4, 2026-11-16) and wrong_ru_markers (v5,
+ * same day): the same check on the local Japanese and Russian sets
+ * scripts/fixtures/ja-markers-v1.jsonl and ru-markers-v1.jsonl.
  *
  * wrong_kr_markers (owner-approved v3, 2026-11-15): lines in the local labeled
  * set scripts/fixtures/kr-markers-v1.jsonl where LEADING_STRUCTURAL_MARKER
@@ -67,12 +72,18 @@ const ENUMERATOR_ONLY = /^(?:\(?\d+(?:\.\d+)*\.?\)?|\(?[a-zA-Z]{1,3}\)|[ivxIVX]+
  * (gitignored); the term needs the private rules, since the public stub has no
  * Korean markers. */
 const KR_MARKERS = 'scripts/fixtures/kr-markers-v1.jsonl'
+/** Same shape for Japanese (v4): 第1条 / 第3条の2 / 一、 / （１） headings
+ * versus 第12条の規定 / 第5条又は references and 1.5倍 decimals. */
+const JA_MARKERS = 'scripts/fixtures/ja-markers-v1.jsonl'
+/** And Russian (v5): § 1. / 1.1. / а) headings versus § 2 настоящего references
+ * and 1.5 раза decimals. */
+const RU_MARKERS = 'scripts/fixtures/ru-markers-v1.jsonl'
 
-async function wrongKoreanMarkers(): Promise<{ lines: number; wrong: number } | null> {
-  if (!hasPrivateRules || !existsSync(join(ROOT, KR_MARKERS))) return null
+async function wrongMarkers(rel: string): Promise<{ lines: number; wrong: number } | null> {
+  if (!hasPrivateRules || !existsSync(join(ROOT, rel))) return null
   let lines = 0
   let wrong = 0
-  for (const line of (await readFile(join(ROOT, KR_MARKERS), 'utf8')).split('\n')) {
+  for (const line of (await readFile(join(ROOT, rel), 'utf8')).split('\n')) {
     if (!line.trim()) continue
     const { text, marker } = JSON.parse(line) as { text: string; marker: string }
     lines++
@@ -238,9 +249,12 @@ const checkErrors = check.status === 0 ? 0 : 1
 
 const corpus = await corpusPenalties()
 const sentences = await wrongSentenceCuts()
-const krMarkers = await wrongKoreanMarkers()
+const krMarkers = await wrongMarkers(KR_MARKERS)
+const jaMarkers = await wrongMarkers(JA_MARKERS)
+const ruMarkers = await wrongMarkers(RU_MARKERS)
 const val =
-  1000 * testsFailed + 100 * checkErrors + corpus + 0.1 * sentences.wrong + 0.3 * sentences.missed + 0.5 * (krMarkers?.wrong ?? 0)
+  1000 * testsFailed + 100 * checkErrors + corpus + 0.1 * sentences.wrong + 0.3 * sentences.missed +
+  0.5 * (krMarkers?.wrong ?? 0) + 0.5 * (jaMarkers?.wrong ?? 0) + 0.5 * (ruMarkers?.wrong ?? 0)
 
 console.log('---')
 console.log(`val_score:          ${val.toFixed(6)}`)
@@ -250,3 +264,5 @@ console.log(`corpus_penalties:   ${corpus.toFixed(6)}`)
 console.log(`wrong_sentence_cuts: ${sentences.wrong} of ${sentences.cuts}`)
 console.log(`missed_sentence_ends: ${sentences.missed}`)
 console.log(`wrong_kr_markers:   ${krMarkers ? `${krMarkers.wrong} of ${krMarkers.lines}` : 'skipped'}`)
+console.log(`wrong_ja_markers:   ${jaMarkers ? `${jaMarkers.wrong} of ${jaMarkers.lines}` : 'skipped'}`)
+console.log(`wrong_ru_markers:   ${ruMarkers ? `${ruMarkers.wrong} of ${ruMarkers.lines}` : 'skipped'}`)
