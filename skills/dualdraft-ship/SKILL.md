@@ -28,8 +28,7 @@ Production URL: `_config/project.md` (default `https://dualdraft.pages.dev/app/`
 
 | Script | Output |
 |--------|--------|
-| `npm run build` | Single HTML → `.build/▶ Open DualDraft.html` (gitignored; tests and `build:site` use it) |
-| `npm run ship:html` | Build, then copy to the tracked `▶ Open DualDraft.html` for a release commit |
+| `npm run build` | Single HTML → `▶ Open DualDraft.html` at the repo root (gitignored; tests and `build:site` use it) |
 | `npm run build:site` | `dist/` with landing at `/`, app at `/app/` |
 
 ## Ship artifact
