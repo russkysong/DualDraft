@@ -1,3 +1,4 @@
+// @dualdraft-public-stub: public example version; the hosted build overlays the private one.
 /**
  * Example outline-marker recognition for the public DualDraft tree.
  * The hosted app loads the private marker set over this file via

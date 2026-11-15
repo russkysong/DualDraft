@@ -1,3 +1,4 @@
+// @dualdraft-public-stub: public example version; the hosted build overlays the private one.
 /**
  * Example MT helpers for the public DualDraft tree.
  * The hosted app loads the private rule pack over this file via
@@ -5,6 +6,8 @@
  *
  * Do not call cloud APIs from this module.
  */
+export { normalizeNumberGrouping } from './translation-review'
+
 export type MtLang = 'kr' | 'en' | 'ru' | 'jp'
 export type MtMode = 'fast' | 'quality'
 

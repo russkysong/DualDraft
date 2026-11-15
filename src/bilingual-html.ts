@@ -1,3 +1,4 @@
+// @dualdraft-public-stub: public example version; the hosted build overlays the private one.
 /**
  * Example HTML twin of the two-column bilingual document for the public tree.
  * The hosted app loads the private format over this file via

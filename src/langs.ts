@@ -1,3 +1,4 @@
+// @dualdraft-public-stub: public example version; the hosted build overlays the private one.
 /**
  * The four supported languages and everything per-language the app needs:
  * display labels, DOCX typography, and script detection.

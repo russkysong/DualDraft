@@ -1,3 +1,4 @@
+// @dualdraft-public-stub: public example version; the hosted build overlays the private one.
 /**
  * Example two-column bilingual DOCX builder for the public DualDraft tree.
  * The hosted app loads the private format over this file via
