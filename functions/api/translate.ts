@@ -508,8 +508,9 @@ function emptyEngineQuality(): EngineQuality {
 
 /** A piece that is only a clause number or enumerator ("2.2.", "(a)", "14."). */
 const ENUMERATOR_ONLY = /^(?:\(?\d+(?:\.\d+)*\.?\)?|\(?[a-zA-Z]{1,3}\)|[ivxIVX]+\.|Section\s+[\d.]+|Article\s+[\dIVX.]+)\.?$/
-/** Reference abbreviation that belongs to the number after it ("No. 272150"). */
-const NUMBER_ABBREV = /\b(?:No|Nos|Art|Sec|Secs|Para|Ch|pp?)\.$/
+/** Reference abbreviation that belongs to the number after it ("No. 272150",
+ * "ст. 7", "п. 3"). Lookbehind instead of \b so Cyrillic words match too. */
+const NUMBER_ABBREV = /(?<![\p{L}\p{N}])(?:No|Nos|Art|Sec|Secs|Para|Ch|pp?|ст|п|пп|ч|гл|разд|стр|рис|табл|№)\.$/u
 
 /** Split a long legal paragraph into sentence-ish units for a last-chance
  * per-sentence ladder when the whole paragraph failed every engine.
@@ -526,7 +527,7 @@ export function splitSentenceUnits(text: string): string[] {
     const after = text.slice(end).trimStart()
     if (!after) break
     if (ENUMERATOR_ONLY.test(piece)) continue
-    if (/^[a-z,;:)\]]/.test(after)) continue
+    if (/^[\p{Ll},;:)\]]/u.test(after)) continue
     if (NUMBER_ABBREV.test(piece) && /^\d/.test(after)) continue
     if (piece) parts.push(piece)
     start = end
