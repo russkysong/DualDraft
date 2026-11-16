@@ -540,6 +540,50 @@ export function splitSentenceUnits(text: string): string[] {
   return parts
 }
 
+/** Rescue pieces stay near this size, so a long list becomes a handful of
+ * calls that fit the per-unit budgets instead of one call that already failed. */
+const RESCUE_PIECE_CHARS = 400
+
+/** Pieces for the last-chance ladder, plus the separator that follows each
+ * one (joiners[k] sits between units[k] and units[k + 1]). A unit with line
+ * breaks (checkbox lists, schedules) is packed by whole lines and rejoined
+ * with its own newlines; a sentence split alone leaves such a list in one
+ * piece and flattens it. A single overlong line, or a unit with no breaks,
+ * splits by sentence. Fewer than two pieces means nothing to rescue. */
+export function splitRescueUnits(text: string): { units: string[]; joiners: string[] } {
+  if (!text.includes('\n')) {
+    const units = splitSentenceUnits(text)
+    return { units, joiners: units.slice(1).map(() => ' ') }
+  }
+  const units: string[] = []
+  const joiners: string[] = []
+  let group: string[] = []
+  const push = (piece: string, joiner: string) => {
+    if (units.length) joiners.push(joiner)
+    units.push(piece)
+  }
+  const flush = () => {
+    if (group.length) push(group.join('\n'), '\n')
+    group = []
+  }
+  for (const line of text.split('\n')) {
+    if (line.length > RESCUE_PIECE_CHARS) {
+      flush()
+      const sentences = splitSentenceUnits(line)
+      if (sentences.length < 2) push(line, '\n')
+      else sentences.forEach((s, k) => push(s, k === 0 ? '\n' : ' '))
+      continue
+    }
+    if (group.length && group.join('\n').length + 1 + line.length > RESCUE_PIECE_CHARS) flush()
+    group.push(line)
+  }
+  flush()
+  if (units.length < 2) return { units: [], joiners: [] }
+  return { units, joiners }
+}
+
+const lineCount = (s: string) => s.split('\n').length
+
 /** Translate each paragraph through two independent prompted LLMs, then the
  * guarded m2m100 floor. Route totals are returned so degradation is visible.
  * Daily neuron exhaustion aborts the whole batch immediately instead of
@@ -582,10 +626,10 @@ async function callWorkersAI(
           if (s !== null) quality.routes.primary++
         }
         if (mode === 'quality' && s === null) {
-          const units =
+          const { units, joiners } =
             text.length >= SENTENCE_SPLIT_MIN_CHARS && !looksLikeBibleOrVerse(text)
-              ? splitSentenceUnits(text)
-              : []
+              ? splitRescueUnits(text)
+              : { units: [], joiners: [] }
           if (units.length >= 2 && units.length <= unitBudget) {
             unitBudget -= units.length
             const pieces: string[] = []
@@ -593,15 +637,31 @@ async function callWorkersAI(
             const unitFloorMs = Math.min(AI_ATTEMPT_MS.floor, SENTENCE_UNIT_FLOOR_MS)
             const unitPrimaryMs = Math.min(AI_ATTEMPT_MS.primary, SENTENCE_UNIT_PRIMARY_MS)
             for (const unit of units) {
-              let u = await callM2M100(boundAi, unit, source, target, unitFloorMs)
-              if (u === null) u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode)
+              if (!unit.trim()) {
+                pieces.push(unit)
+                continue
+              }
+              let u: string | null
+              if (unit.includes('\n')) {
+                // A packed list piece: the prompted LLM keeps line breaks; m2m100
+                // drops them, so its draft only counts when the lines still match.
+                u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode)
+                if (u !== null && lineCount(u) !== lineCount(unit)) u = null
+                if (u === null) {
+                  u = await callM2M100(boundAi, unit, source, target, unitFloorMs)
+                  if (u !== null && lineCount(u) !== lineCount(unit)) u = null
+                }
+              } else {
+                u = await callM2M100(boundAi, unit, source, target, unitFloorMs)
+                if (u === null) u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode)
+              }
               if (u === null) {
                 ok = false
                 break
               }
               pieces.push(u)
             }
-            const joined = pieces.join(' ')
+            const joined = pieces.map((p, k) => p + (joiners[k] ?? '')).join('')
             if (ok && joined.length >= text.length * 0.25) {
               const repairedJoin = applyFidelityRepairs(joined, text, target)
               if (!looksLikeFloorFailure(repairedJoin, text, source, target)) {
