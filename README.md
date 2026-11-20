@@ -89,7 +89,7 @@ DeepL is available. Owner documents are never silently rerouted to another
 engine. The browser only ever talks to this proxy; documents are relayed, never stored
 or logged.
 
-The public route uses Llama 3.1 8B Instruct FP8 first (low latency), Gemma 4 as an
+The public route uses Gemma 4 first, Mistral Small 3.1 as an
 independent secondary, and a guarded m2m100 emergency floor. Route totals are
 returned to the UI; limited floor use is disclosed, while widespread use fails
 closed instead of quietly lowering every translation. If Workers AI fails
@@ -108,7 +108,7 @@ Hosted app (/app)                     Downloaded single-file HTML (file://)
       │ POST /api/translate                 │ POST https://dualdraft.pages.dev/api/translate
       ▼                                     ▼
   functions/api/translate.ts   (Cloudflare Pages Function)
-      ├─ public: Cloudflare AI (keyless): Llama → Gemma → guarded m2m100 floor
+      ├─ public: Cloudflare AI (keyless): Gemma → Mistral → guarded m2m100 floor
       └─ owner-unlocked: DeepL API only; a DeepL failure returns a typed error
 ```
 

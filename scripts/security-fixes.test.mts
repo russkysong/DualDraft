@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AI_ATTEMPT_MS, HEDGE_AFTER, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
+import { AI_ATTEMPT_MS, HEDGE_AFTER, PRIMARY_MODEL, SECONDARY_MODEL, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
 import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../src/document-extract.ts'
 import {
   MAX_IMPORT_FILES,
@@ -302,16 +302,16 @@ test('one request cannot fan out into an AI call per sentence', async () => {
 })
 
 test('the primary model waits less for a short paragraph than for a long one', () => {
-  const primary = '@cf/meta/llama-3.1-8b-instruct-fp8'
+  const primary = PRIMARY_MODEL
   const short = attemptBudgetMs(primary, 'Come here now.')
   assert.ok(short >= 10_000 && short < 15_000, `short wait ${short}`)
   assert.equal(attemptBudgetMs(primary, 'x'.repeat(5_000)), AI_ATTEMPT_MS.primary)
-  assert.equal(attemptBudgetMs('@cf/google/gemma-4-26b-a4b-it', 'Come here now.'), AI_ATTEMPT_MS.secondary)
+  assert.equal(attemptBudgetMs(SECONDARY_MODEL, 'Come here now.'), AI_ATTEMPT_MS.secondary)
 })
 
 test('a short paragraph caps primary output low so a repetition loop ends fast', () => {
-  const primary = '@cf/meta/llama-3.1-8b-instruct-fp8'
-  const secondary = '@cf/google/gemma-4-26b-a4b-it'
+  const primary = PRIMARY_MODEL
+  const secondary = SECONDARY_MODEL
   assert.equal(outputTokenCap(primary, 'Come here now.'), 256)
   assert.equal(outputTokenCap(secondary, 'Come here now.'), 1024)
   // From 256 chars up, both models get the unchanged 4-per-char cap.
@@ -325,7 +325,7 @@ test('a primary that loops to its cap hands the paragraph to the secondary', asy
   const AI = {
     async run(model: string, input: { max_tokens?: number }) {
       caps[model.split('/').pop()!] = input.max_tokens!
-      if (model.includes('llama')) {
+      if (model === PRIMARY_MODEL) {
         return { choices: [{ message: { content: 'loop loop loop' }, finish_reason: 'length' }] }
       }
       return { choices: [{ message: { content: '지금 이리 와.' }, finish_reason: 'stop' }] }
@@ -343,20 +343,20 @@ test('a primary that loops to its cap hands the paragraph to the secondary', asy
   const body = (await response.json()) as { translations: string[]; quality: { routes: Record<string, number> } }
   assert.equal(body.translations[0], '지금 이리 와.')
   assert.equal(body.quality.routes.secondary, 1)
-  assert.equal(caps['llama-3.1-8b-instruct-fp8'], 256)
-  assert.equal(caps['gemma-4-26b-a4b-it'], 1024)
+  assert.equal(caps[PRIMARY_MODEL.split('/').pop()!], 256)
+  assert.equal(caps[SECONDARY_MODEL.split('/').pop()!], 1024)
 })
 
 /** Fake Workers AI where each chat model answers after a set delay; `null`
  * delay means the call never settles (a stall). Counts calls per model. */
-function timedAi(delays: { llama: number | null; gemma: number | null }) {
-  const calls = { llama: 0, gemma: 0 }
+function timedAi(delays: { primary: number | null; secondary: number | null }) {
+  const calls = { primary: 0, secondary: 0 }
   const AI = {
     run(model: string) {
-      const key = model.includes('llama') ? 'llama' : 'gemma'
+      const key = model === PRIMARY_MODEL ? 'primary' : 'secondary'
       calls[key]++
       const delay = delays[key]
-      const reply = { choices: [{ message: { content: key === 'llama' ? '지금 와.' : '지금 이리 와.' }, finish_reason: 'stop' }] }
+      const reply = { choices: [{ message: { content: key === 'primary' ? '지금 와.' : '지금 이리 와.' }, finish_reason: 'stop' }] }
       if (delay === null) return new Promise(() => {})
       return new Promise((resolve) => setTimeout(() => resolve(reply), delay))
     },
@@ -388,34 +388,58 @@ async function hedgeRun(ai: { AI: unknown }, ip: string, mode?: 'fast') {
 }
 
 test('a stalled primary is overtaken by the secondary instead of waiting out its budget', async () => {
-  const ai = timedAi({ llama: null, gemma: 10 })
+  const ai = timedAi({ primary: null, secondary: 10 })
   const { status, body, ms } = await hedgeRun(ai, '203.0.113.41')
   assert.equal(status, 200)
   assert.equal(body.translations[0], '지금 이리 와.')
   assert.deepEqual(body.quality.routes, { primary: 0, secondary: 1, floor: 0 })
   assert.ok(ms < 300, `took ${ms}ms; should not wait for the 400ms primary budget`)
-  assert.deepEqual(ai.calls, { llama: 1, gemma: 1 })
+  assert.deepEqual(ai.calls, { primary: 1, secondary: 1 })
 })
 
 test('a fast primary never starts the secondary', async () => {
-  const ai = timedAi({ llama: 5, gemma: 5 })
+  const ai = timedAi({ primary: 5, secondary: 5 })
   const { body } = await hedgeRun(ai, '203.0.113.42')
   assert.equal(body.translations[0], '지금 와.')
   assert.equal(body.quality.routes.primary, 1)
-  assert.deepEqual(ai.calls, { llama: 1, gemma: 0 })
+  assert.deepEqual(ai.calls, { primary: 1, secondary: 0 })
 })
 
 test('a slow primary that still answers first keeps the primary route', async () => {
-  const ai = timedAi({ llama: 60, gemma: 300 })
+  const ai = timedAi({ primary: 60, secondary: 300 })
   const { body } = await hedgeRun(ai, '203.0.113.43')
   assert.equal(body.translations[0], '지금 와.')
   assert.deepEqual(body.quality.routes, { primary: 1, secondary: 0, floor: 0 })
-  assert.deepEqual(ai.calls, { llama: 1, gemma: 1 })
+  assert.deepEqual(ai.calls, { primary: 1, secondary: 1 })
 })
 
 test('fast mode never hedges to the secondary', async () => {
-  const ai = timedAi({ llama: 60, gemma: 5 })
+  const ai = timedAi({ primary: 60, secondary: 5 })
   const { body } = await hedgeRun(ai, '203.0.113.44', 'fast')
   assert.equal(body.translations[0], '지금 와.')
-  assert.deepEqual(ai.calls, { llama: 1, gemma: 0 })
+  assert.deepEqual(ai.calls, { primary: 1, secondary: 0 })
+})
+
+test('the primary is told not to think; the secondary gets no model-specific input', async () => {
+  // Gemma 4 spent its whole short-clause cap on hidden reasoning (finish
+  // "length", empty answer) until thinking was switched off.
+  const inputs: Record<string, Record<string, unknown>> = {}
+  const AI = {
+    async run(model: string, input: Record<string, unknown>) {
+      inputs[model] = input
+      if (model === PRIMARY_MODEL) return { choices: [{ message: { content: '' }, finish_reason: 'length' }] }
+      return { choices: [{ message: { content: '지금 이리 와.' }, finish_reason: 'stop' }] }
+    },
+  }
+  const response = await onRequestPost({
+    request: new Request('https://dualdraft.test/api/translate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.51' },
+      body: JSON.stringify({ texts: ['Come here now.'], source: 'en', target: 'kr' }),
+    }),
+    env: { AI },
+  } as never)
+  assert.equal(response.status, 200)
+  assert.deepEqual(inputs[PRIMARY_MODEL]!.chat_template_kwargs, { enable_thinking: false })
+  assert.equal('chat_template_kwargs' in inputs[SECONDARY_MODEL]!, false)
 })

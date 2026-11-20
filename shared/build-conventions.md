@@ -24,7 +24,7 @@ Grid widths `5002 | 256 | 4999` and per-language fonts are load-bearing.
 - Outline markers are stripped before engine call, re-attached verbatim after
 - Batch size ≤8 texts and ≤20_000 chars per client batch (`src/engine.ts`);
   server cap ≤8 texts and ≤25_000 chars per request (`functions/api/translate.ts`)
-- Public model ladder: Llama 3.1 8B Fast → Gemma 4 → guarded m2m100 floor (each `ai.run` wall-clock bounded)
+- Public model ladder: Gemma 4 → Mistral Small 3.1 → guarded m2m100 floor (each `ai.run` wall-clock bounded)
 - Never silently treat the floor model as normal service: return route metadata,
   show limited floor use, and fail closed when it becomes widespread
 - Never log or persist user document content in the proxy

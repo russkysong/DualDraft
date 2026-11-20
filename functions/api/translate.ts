@@ -19,10 +19,11 @@
  *   - The Cloudflare AI engine for public requests is Cloudflare Workers AI, which runs INSIDE
  *     Cloudflare — no datacenter-IP blocking. Three on-platform routes, in a
  *     quality ladder:
- *       1. Llama 3.1 8B Instruct FP8 — quick default public engine (latency).
- *          Catalog id `@cf/meta/llama-3.1-8b-instruct-fp8` (retired
- *          `…-fp8-fast` / `…-instruct-fast` ids removed from Workers AI).
- *       2. Gemma 4 — independent model-family fallback (stronger multilingual).
+ *       1. Gemma 4 26B A4B — default public engine. Promoted from secondary on
+ *          2026-11-20, when Workers AI deprecated `@cf/meta/llama-3.1-8b-instruct-fp8`
+ *          (error 5028); the `…-fp8-fast` / `…-instruct-fast` 8B ids were already
+ *          gone, and Llama 3.2 3B and Qwen3 30B were deprecated the same day.
+ *       2. Mistral Small 3.1 24B — independent model-family fallback.
  *       3. m2m100-1.2b — the dedicated, deterministic MT model, kept as a
  *          per-paragraph FLOOR: if the LLM call fails/refuses/truncates for
  *          one paragraph, only that paragraph drops to m2m100. Its use is
@@ -143,12 +144,19 @@ const RATE_WINDOW_MS = 60_000
 const PUBLIC_RATE_LIMIT = 30
 const OWNER_RATE_LIMIT = 120
 
-/** Free-tier-conscious, independent public ladder. Primary is the catalog FP8
- * 8B instruct id (latency); Gemma provides model-family diversity when primary
- * fails/times out; m2m100 is an observable emergency floor, never a silent
- * default. */
-const PRIMARY_MODEL = '@cf/meta/llama-3.1-8b-instruct-fp8'
-const SECONDARY_MODEL = '@cf/google/gemma-4-26b-a4b-it'
+/** Free-tier-conscious, independent public ladder. Primary is Gemma 4 (the
+ * cheapest strong multilingual chat model left in the catalog); Mistral Small
+ * gives model-family diversity when primary fails or times out; m2m100 is an
+ * observable emergency floor, never a silent default. */
+export const PRIMARY_MODEL = '@cf/google/gemma-4-26b-a4b-it'
+export const SECONDARY_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct'
+/** Gemma 4 thinks before it answers unless told not to: on a short clause it
+ * spent its whole 256-token cap on hidden reasoning and returned nothing
+ * (finish_reason "length"), and every reasoning token costs free-tier neurons.
+ * Translation needs no reasoning, so it is switched off for that model. */
+const MODEL_EXTRA_INPUT: Record<string, Record<string, unknown>> = {
+  [PRIMARY_MODEL]: { chat_template_kwargs: { enable_thinking: false } },
+}
 const FLOOR_MODEL = '@cf/meta/m2m100-1.2b'
 /**
  * Per-attempt wall budgets for one `ai.run`. Workers AI has no cancel API, so
@@ -588,7 +596,7 @@ const lineCount = (s: string) => s.split('\n').length
  * guarded m2m100 floor. Route totals are returned so degradation is visible.
  * Daily neuron exhaustion aborts the whole batch immediately instead of
  * burning every ladder rung per paragraph.
- * Fast mode: primary model only; miss → passthrough source (no Gemma / m2m100). */
+ * Fast mode: primary model only; miss → passthrough source (no secondary / m2m100). */
 async function callWorkersAI(
   ai: AiBinding | undefined,
   texts: string[],
@@ -711,7 +719,7 @@ async function callWorkersAI(
 }
 
 /** How long the primary runs alone before the secondary starts alongside it.
- * The primary normally answers in 2–4 s; on a stall it would hold the
+ * The primary normally answers in about a second; on a stall it would hold the
  * paragraph for its whole wall budget before the secondary even began.
  * Mutable so tests can shorten it. */
 export const HEDGE_AFTER = { ms: 5_000 }
@@ -820,6 +828,7 @@ async function callLLM(
         // tokens and truncates long legal clauses.
         max_tokens: cap,
         max_completion_tokens: cap,
+        ...(MODEL_EXTRA_INPUT[model] ?? {}),
       }),
       budgetMs ?? attemptBudgetMs(model, text),
     )

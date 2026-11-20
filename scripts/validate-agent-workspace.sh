@@ -65,7 +65,7 @@ for rule in \
   'src/engine.ts:const MAX_BATCH_TEXTS = 8' \
   'functions/api/translate.ts:const MAX_TEXTS = 8' \
   'shared/build-conventions.md:≤8 texts' \
-  'skills/dualdraft-engine/SKILL.md:Llama 3.1 8B FP8'; do
+  'skills/dualdraft-engine/SKILL.md:Gemma 4 → Mistral Small 3.1'; do
   file="${rule%%:*}"
   pattern="${rule#*:}"
   if rg -q -F "$pattern" "$file"; then
