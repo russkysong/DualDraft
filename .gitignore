@@ -38,6 +38,7 @@ dist-ssr
 /scripts/fixtures/kr-*
 /scripts/fixtures/ja-*
 /scripts/fixtures/ru-*
+/scripts/fixtures/qa-translations/
 
 # EN-KR research / training tooling and private packaging stay local.
 /scripts/en-kr-*

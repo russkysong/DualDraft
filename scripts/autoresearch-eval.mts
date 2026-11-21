@@ -7,6 +7,12 @@
  *   + 0.1 * wrong_sentence_cuts + 0.3 * missed_sentence_ends + 0.5 * wrong_kr_markers
  *   + 0.5 * wrong_ja_markers + 0.5 * wrong_ru_markers
  *
+ * term_consistency (owner-approved v6, 2026-11-21, report only, weight 0):
+ * defined terms with 3+ uses whose target rendering varies, over the saved QA
+ * translations in scripts/fixtures/qa-translations/*.json (local, gitignored;
+ * see scripts/term-consistency.mts). It measures MT output, not the code under
+ * test, so it never moves val_score; it is the baseline for the glossary plan.
+ *
  * wrong_ja_markers (owner-approved v4, 2026-11-16) and wrong_ru_markers (v5,
  * same day): the same check on the local Japanese and Russian sets
  * scripts/fixtures/ja-markers-v1.jsonl and ru-markers-v1.jsonl.
@@ -29,7 +35,7 @@
  * splits (wrong 0, missed 73) scores worse than the naive baseline.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync } from 'node:fs'
+import { existsSync, readdirSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
@@ -40,6 +46,7 @@ import { extractParagraphsFromPdf } from '../src/pdf.ts'
 import { splitSentenceUnits } from '../functions/api/translate.ts'
 import { LEADING_STRUCTURAL_MARKER } from '../src/markers.ts'
 import { hasPrivateRules } from './fixtures/private-parts.mts'
+import { readSaved, termConsistency } from './term-consistency.mts'
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -90,6 +97,25 @@ async function wrongMarkers(rel: string): Promise<{ lines: number; wrong: number
     if ((text.match(LEADING_STRUCTURAL_MARKER)?.[0].trim() ?? '') !== marker) wrong++
   }
   return { lines, wrong }
+}
+
+const QA_TRANSLATIONS = 'scripts/fixtures/qa-translations'
+
+/** Counts only: terms measured, terms with more than one rendering, units off. */
+function termConsistencyCounts(): { files: number; terms: number; inconsistent: number; units: number; off: number } | null {
+  const dir = join(ROOT, QA_TRANSLATIONS)
+  if (!existsSync(dir)) return null
+  const files = readdirSync(dir).filter(f => f.endsWith('.json')).sort()
+  if (!files.length) return null
+  const total = { files: files.length, terms: 0, inconsistent: 0, units: 0, off: 0 }
+  for (const f of files) {
+    const report = termConsistency(readSaved(join(dir, f)))
+    total.terms += report.terms.length
+    total.inconsistent += report.terms.filter(t => t.off).length
+    total.units += report.units
+    total.off += report.off
+  }
+  return total
 }
 
 /** Reference-numbering abbreviation right before a number ("No. 272150"). */
@@ -252,6 +278,7 @@ const sentences = await wrongSentenceCuts()
 const krMarkers = await wrongMarkers(KR_MARKERS)
 const jaMarkers = await wrongMarkers(JA_MARKERS)
 const ruMarkers = await wrongMarkers(RU_MARKERS)
+const terms = termConsistencyCounts()
 const val =
   1000 * testsFailed + 100 * checkErrors + corpus + 0.1 * sentences.wrong + 0.3 * sentences.missed +
   0.5 * (krMarkers?.wrong ?? 0) + 0.5 * (jaMarkers?.wrong ?? 0) + 0.5 * (ruMarkers?.wrong ?? 0)
@@ -266,3 +293,4 @@ console.log(`missed_sentence_ends: ${sentences.missed}`)
 console.log(`wrong_kr_markers:   ${krMarkers ? `${krMarkers.wrong} of ${krMarkers.lines}` : 'skipped'}`)
 console.log(`wrong_ja_markers:   ${jaMarkers ? `${jaMarkers.wrong} of ${jaMarkers.lines}` : 'skipped'}`)
 console.log(`wrong_ru_markers:   ${ruMarkers ? `${ruMarkers.wrong} of ${ruMarkers.lines}` : 'skipped'}`)
+console.log(`term_consistency:   ${terms ? `${terms.inconsistent} of ${terms.terms} terms vary, ${terms.off} of ${terms.units} units off (${terms.files} files, report only)` : 'skipped'}`)
