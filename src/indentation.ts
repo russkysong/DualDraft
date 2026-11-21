@@ -10,7 +10,10 @@ export interface ParagraphIndent {
   hanging?: number
 }
 
-const ARTICLE = /^(?:第\s*[0-9０-９一二三四五六七八九十百千]+\s*[条條章節]|제\s*[0-9０-９]+\s*조)/
+// Article, chapter and section headings, with an optional branch article
+// (제12조의3, 第3条の2). A branch numeral glued to more text ("第3条の一部") is a
+// word, and an attached particle ("제12조의3에") makes the whole a reference.
+const ARTICLE = /^(?:第\s*[0-9０-９一二三四五六七八九十百千]+\s*[条條章節](?:\s*の\s*[0-9０-９一二三四五六七八九十]+)?|제\s*[0-9０-９]+\s*조(?:\s*의\s*[0-9０-９]+)?)/
 
 export function splitArticleParagraph(block: SourceBlock) {
   if (block.kind !== 'paragraph') return undefined
@@ -41,22 +44,30 @@ export function splitArticleParagraph(block: SourceBlock) {
 
 export function translatedArticleHeading(marker: string, lang: Lang): string {
   if ((lang === 'jp' && marker.startsWith('第')) || (lang === 'kr' && marker.startsWith('제'))) return marker
-  const number = marker.slice(1, -1).trim().normalize('NFKC')
-  const kanji = number.match(/^(?:([一二三四五六七八九])?千)?(?:([一二三四五六七八九])?百)?(?:([一二三四五六七八九])?十)?([一二三四五六七八九])?$/)
-  const digit = (value: string | undefined) => value ? '一二三四五六七八九'.indexOf(value) + 1 : 1
-  const ordinal = kanji
-    ? String((number.includes('千') ? 1000 * digit(kanji[1]) : 0)
-      + (number.includes('百') ? 100 * digit(kanji[2]) : 0)
-      + (number.includes('十') ? 10 * digit(kanji[3]) : 0)
-      + (kanji[4] ? digit(kanji[4]) : 0))
-    : number
-  const unit = marker.endsWith('章') ? 1 : marker.endsWith('節') ? 2 : 0
+  const parts = marker.normalize('NFKC').match(/^[第제]\s*([0-9一二三四五六七八九十百千]+)\s*([条條章節조])(?:\s*[の의]\s*([0-9一二三四五六七八九十]+))?$/)
+  if (!parts) return marker
+  const ordinal = arabic(parts[1]!)
+  const branch = parts[3] ? arabic(parts[3]) : undefined
+  const unit = parts[2] === '章' ? 1 : parts[2] === '節' ? 2 : 0
+  // A branch article reads "Article 12-3" / "Статья 12-3", as Korean statutes are cited.
+  const number = branch ? `${ordinal}-${branch}` : ordinal
   switch (lang) {
-    case 'en': return `${['Article', 'Chapter', 'Section'][unit]} ${ordinal}`
-    case 'ru': return `${['Статья', 'Глава', 'Раздел'][unit]} ${ordinal}`
-    case 'jp': return `第${ordinal}${['条', '章', '節'][unit]}`
-    case 'kr': return `제${ordinal}${['조', '장', '절'][unit]}`
+    case 'en': return `${['Article', 'Chapter', 'Section'][unit]} ${number}`
+    case 'ru': return `${['Статья', 'Глава', 'Раздел'][unit]} ${number}`
+    case 'jp': return branch ? `第${ordinal}条の${branch}` : `第${ordinal}${['条', '章', '節'][unit]}`
+    case 'kr': return branch ? `제${ordinal}조의${branch}` : `제${ordinal}${['조', '장', '절'][unit]}`
   }
+}
+
+/** Arabic digits for an article number written in digits or kanji (十二 → 12). */
+function arabic(number: string): string {
+  const kanji = number.match(/^(?:([一二三四五六七八九])?千)?(?:([一二三四五六七八九])?百)?(?:([一二三四五六七八九])?十)?([一二三四五六七八九])?$/)
+  if (!kanji || /^\d+$/.test(number)) return number
+  const digit = (value: string | undefined) => value ? '一二三四五六七八九'.indexOf(value) + 1 : 1
+  return String((number.includes('千') ? 1000 * digit(kanji[1]) : 0)
+    + (number.includes('百') ? 100 * digit(kanji[2]) : 0)
+    + (number.includes('十') ? 10 * digit(kanji[3]) : 0)
+    + (kanji[4] ? digit(kanji[4]) : 0))
 }
 
 export function translatedArticleBody(article: NonNullable<ReturnType<typeof splitArticleParagraph>>, text: string): string {

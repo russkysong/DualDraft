@@ -207,3 +207,31 @@ test('line breaks and tabs inside a cell are written as Word breaks, not raw cha
  assert.ok((xml.match(/<w:br\/>/g)??[]).length>=6,'three line breaks per copy of the list')
  assert.ok((xml.match(/<w:tab\/>/g)??[]).length>=4,'two tabs per copy of the list')
 })
+
+test('sub-article headings (제12조의3, 第3条の2) are split and localized with their branch number', ()=>{
+ for(const [text,heading,body] of [['제12조의3(기술자료의 보호) 원사업자는 보호한다.','제12조의3','(기술자료의 보호) 원사업자는 보호한다.'],['제 12 조의 3 (기술자료) 본문','제 12 조의 3','(기술자료) 본문'],['第3条の2（再委託）乙は委託できる。','第3条の2','（再委託）乙は委託できる。']] as const){
+  const article=splitArticleParagraph({kind:'paragraph',text})
+  assert.equal(article?.heading.text,heading,text)
+  assert.equal(article?.body.text,body,text)
+ }
+ assert.equal(translatedArticleHeading('제12조의3','en'),'Article 12-3')
+ assert.equal(translatedArticleHeading('제 12 조의 3','ru'),'Статья 12-3')
+ assert.equal(translatedArticleHeading('제12조의3','jp'),'第12条の3')
+ assert.equal(translatedArticleHeading('第三条の二','en'),'Article 3-2')
+ assert.equal(translatedArticleHeading('第3条の2','kr'),'제3조의2')
+ assert.equal(translatedArticleHeading('제12조의3','kr'),'제12조의3')
+ // References stay inside their sentence.
+ for(const text of ['제12조의3에 따라 신고한다.','제12조의 규정에 따라','第3条の2に規定する']) assert.equal(splitArticleParagraph({kind:'paragraph',text}),undefined,text)
+ // Plain headings are unchanged.
+ assert.equal(translatedArticleHeading('제5조','en'),'Article 5')
+ assert.equal(translatedArticleHeading('第十二条','en'),'Article 12')
+ assert.equal(translatedArticleHeading('第2章','ru'),'Глава 2')
+})
+
+test('a sub-article heading becomes Article 12-3 in the English column without repeating 제12조의3', needsRules, async()=>{
+ const blob=await buildBilingualDoc([{kind:'paragraph',text:'제12조의3(기술자료의 보호) 원사업자는 보호한다.'}],{source:'kr',target:'en'},[{kind:'paragraph',text:'제12조의3 (Protection of Technical Data) The contractor protects it.'}])
+ const xml=await (await JSZip.loadAsync(await blob.arrayBuffer())).file('word/document.xml')!.async('string')
+ const target=[...xml.matchAll(/<w:tc>[\s\S]*?<\/w:tc>/g)].at(-1)![0]
+ assert.match(target,/<w:t(?: [^>]*)?>Article 12-3<\/w:t>/)
+ assert.doesNotMatch(target,/제|조의/)
+})
