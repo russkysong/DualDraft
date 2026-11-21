@@ -18,7 +18,9 @@ export function splitArticleParagraph(block: SourceBlock) {
   const prefix = block.marker ? undefined : text.match(ARTICLE)?.[0]
   const marker = block.marker?.trim() ?? prefix
   if (!marker || marker.match(ARTICLE)?.[0] !== marker) return undefined
-  if (prefix && (block.align === 'center' || block.align === 'right' || !/^(?:\s|$)/.test(text.slice(prefix.length)))) return undefined
+  // A heading is followed by a space, the end, or its title in parentheses
+  // ("제5조(목적)", "第1条（目的）"); an attached particle ("제12조에") is a reference.
+  if (prefix && (block.align === 'center' || block.align === 'right' || !/^(?:\s|$|[(（])/.test(text.slice(prefix.length)))) return undefined
 
   const bodyStart = prefix ? text.length - text.slice(prefix.length).trimStart().length : 0
   const runsBetween = (start: number, end: number) => {

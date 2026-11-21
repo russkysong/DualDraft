@@ -3,7 +3,7 @@ import test from 'node:test'
 import JSZip from 'jszip'
 import { buildBilingualDoc } from '../src/bilingual.ts'
 import { buildBilingualHtml } from '../src/bilingual-html.ts'
-import { paragraphIndentation } from '../src/indentation.ts'
+import { paragraphIndentation, splitArticleParagraph, translatedArticleBody, translatedArticleHeading } from '../src/indentation.ts'
 import type { SourceBlock } from '../src/document-extract.ts'
 import { needsRules } from './fixtures/private-parts.mts'
 
@@ -176,4 +176,34 @@ test('a fully highlighted localized heading keeps its color without spreading pa
   const html = buildBilingualHtml(source, pair, target)
   assert.match(html, /background-color:#00FF00">Статья 2/)
   assert.doesNotMatch(html, /background-color:#FFFF00">Покупатель/)
+})
+
+test('an article heading glued to its title in parentheses is still localized in the target column', ()=>{
+ // Korean and Japanese statute form: 제5조(제목) / 第1条（目的）, no space before the title.
+ for(const [text,heading,body] of [['제5조(기술자료의 반환) 원사업자는 반환한다.','제5조','(기술자료의 반환) 원사업자는 반환한다.'],['第1条（目的）本契約は有効である。','第1条','（目的）本契約は有効である。']] as const){
+  const article=splitArticleParagraph({kind:'paragraph',text})
+  assert.equal(article?.heading.text,heading)
+  assert.equal(article?.body.text,body)
+ }
+ // An in-sentence reference still stays one paragraph.
+ assert.equal(splitArticleParagraph({kind:'paragraph',text:'제12조에 따라 신고한다.'}),undefined)
+ const article=splitArticleParagraph({kind:'paragraph',text:'제5조(반환) 원사업자는 반환한다.'})!
+ assert.equal(translatedArticleHeading(article.heading.text,'en'),'Article 5')
+ assert.equal(translatedArticleBody(article,'제5조 (Return) The contractor returns it.'),'(Return) The contractor returns it.')
+})
+
+test('a Korean article heading glued to its title becomes Article N in the English column', needsRules, async()=>{
+ const blob=await buildBilingualDoc([{kind:'paragraph',text:'제5조(기술자료의 반환) 원사업자는 반환한다.'}],{source:'kr',target:'en'},[{kind:'paragraph',text:'제5조 (Return of Technical Data) The contractor returns it.'}])
+ const xml=await (await JSZip.loadAsync(await blob.arrayBuffer())).file('word/document.xml')!.async('string')
+ assert.match(xml,/<w:t(?: [^>]*)?>Article 5<\/w:t>/)
+ assert.doesNotMatch(xml.replace(/<w:tc>[\s\S]*?<\/w:tc>/,''),/제5조/) // only the source cell keeps 제5조
+})
+
+test('line breaks and tabs inside a cell are written as Word breaks, not raw characters', needsRules, async()=>{
+ const text='[Drafting note: choose one.]\n\n[ x ]\tData Protection Agreement\n[   ]\tNone'
+ const xml=await xmlOf([{kind:'paragraph',text},{kind:'table',rows:[['Options',text]]}])
+ const texts=[...xml.matchAll(/<w:t(?: [^>]*)?>([^<]*)<\/w:t>/g)].map(m=>m[1]!)
+ assert.ok(texts.every(t=>!/[\n\t]/.test(t)),'no raw newline or tab inside <w:t>')
+ assert.ok((xml.match(/<w:br\/>/g)??[]).length>=6,'three line breaks per copy of the list')
+ assert.ok((xml.match(/<w:tab\/>/g)??[]).length>=4,'two tabs per copy of the list')
 })
