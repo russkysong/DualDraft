@@ -26,6 +26,7 @@ import {
   REDACTION_LABELS_ONLY,
 } from './markers'
 import { loadUnlock } from './storage'
+import { definedTerms, glossaryFor, learnRenderings, quotesTerm, type GlossaryEntry } from './glossary'
 import { availableEngine } from './app-environment'
 import { scriptShare, normalizeProtectedPlaceholders, translationFidelityFailures } from '../functions/lib/translation-review'
 
@@ -326,9 +327,16 @@ export async function translateParagraphs(
   // the whole job. A paragraph's sub-units are contiguous and in order, so
   // their translations rejoin into one string per index, preserving the
   // one-translation-per-row alignment contract.
+  // Defined-term glossary (hosted Workers AI only): units that quote a defined
+  // term go first, so each term's rendering is read from its definition and
+  // sent with the later batches that use it. Browser memory only.
+  const terms = route === 'hosted' ? definedTerms(sendable.map(i => bodyOf[i]), pair.source) : []
+  const glossary = new Map<string, string>()
+  const defining = new Set(sendable.filter(i => quotesTerm(bodyOf[i], terms)))
+  const ordered = defining.size ? [...defining, ...sendable.filter(i => !defining.has(i))] : sendable
   const subs: Sub[] = []
   const partCount = new Map<number, number>()
-  for (const i of sendable) {
+  for (const i of ordered) {
     const pieces = bodyOf[i].length > MAX_BATCH_CHARS ? splitLongText(bodyOf[i], MAX_BATCH_CHARS) : [bodyOf[i]]
     partCount.set(i, pieces.length)
     for (let part = 0; part < pieces.length; part++) subs.push({ idx: i, part, text: pieces[part] })
@@ -374,7 +382,7 @@ export async function translateParagraphs(
     const texts = b.map((s) => s.text)
     let res: TranslateResponse
     try {
-      res = await callProxyRetrying(texts, pair, batchSignal, timeoutMs, route, mode)
+      res = await callProxyRetrying(texts, pair, batchSignal, timeoutMs, route, mode, glossaryFor(texts, glossary))
     } catch (error) {
       if (!(error instanceof LocalFidelityError)) throw error
       if (batchSignal.aborted) throw new DOMException('Aborted', 'AbortError')
@@ -394,7 +402,8 @@ export async function translateParagraphs(
     onEngine?.(res.engine, res.quality)
     for (let k = 0; k < b.length; k++) {
       if (batchSignal.aborted) throw new DOMException('Aborted', 'AbortError')
-      const { idx, part } = b[k]
+      const { idx, part, text } = b[k]
+      if (terms.length) learnRenderings(text, res.translations[k] ?? '', terms, glossary)
       publishPart(idx, part, res.translations[k] ?? '')
     }
   }
@@ -472,6 +481,7 @@ async function callProxyRetrying(
   timeoutMs: number | undefined,
   route: MtEngineRoute,
   mode: MtModeRoute,
+  glossary: GlossaryEntry[] = [],
 ): Promise<TranslateResponse> {
   let lastErr: unknown
   const limit = timeoutMs ?? proxyTimeoutMs(texts.length, route)
@@ -479,7 +489,7 @@ async function callProxyRetrying(
   for (let attempt = 0; attempt < retries; attempt++) {
     if (signal?.aborted) throw new DOMException('Aborted', 'AbortError')
     try {
-      return await callProxy(texts, pair, signal, limit, route, mode)
+      return await callProxy(texts, pair, signal, limit, route, mode, glossary)
     } catch (e) {
       if ((e as DOMException)?.name === 'AbortError') throw e
       if (!(e as { retryable?: boolean }).retryable) throw e
@@ -544,6 +554,7 @@ async function callProxy(
   timeoutMs: number,
   route: MtEngineRoute,
   mode: MtModeRoute,
+  glossary: GlossaryEntry[] = [],
 ): Promise<TranslateResponse> {
   const base = apiBase(route)
   const headers: Record<string, string> = { 'content-type': 'application/json' }
@@ -558,7 +569,7 @@ async function callProxy(
     res = await fetch(`${base}/api/translate`, {
       method: 'POST',
       headers,
-      body: JSON.stringify({ texts, source: pair.source, target: pair.target, mode }),
+      body: JSON.stringify({ texts, source: pair.source, target: pair.target, mode, ...(glossary.length ? { glossary } : {}) }),
       signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
     })
   } catch (e) {

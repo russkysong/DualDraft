@@ -19,6 +19,7 @@ One-line role for each production file. Agents use this to find edit targets.
 | `app.css` | Global styles |
 | `main.ts` | Svelte mount |
 | `engine.ts` | Client translation orchestration; Hosted vs Local apiBase; Fast/Quality mode |
+| `glossary.ts` | Defined-term glossary per document: find quoted terms, learn renderings, pick entries per batch |
 | `document-extract.ts` | DOCX/HWPX/TXT/HTML extraction + shared source-block type |
 | `md-extract.ts` | Markdown → source blocks (headings, lists, fences, pipe tables) |
 | `file-meta.ts` | Import extension detect + size/count validation |

@@ -6,7 +6,10 @@
  * downloaded file:// app:
  *
  *   request:  { texts: string[], source: Lang, target: Lang,
- *               mode?: 'fast' | 'quality' }
+ *               mode?: 'fast' | 'quality',
+ *               glossary?: { source: string, target: string }[] }
+ *             (glossary: at most 20 defined terms; added to the Quality
+ *             prompt of each text that uses one; DeepL ignores it)
  *             optional header X-DD-Unlock: <token>
  *   response: { translations: string[], engine: 'deepl' | 'workers-ai',
  *               quality?: { routes, ... } }
@@ -253,6 +256,37 @@ interface TranslateRequest {
   source: Lang
   target: Lang
   mode?: MtMode
+  glossary?: unknown
+}
+
+/** One defined term and the rendering the document already uses for it. */
+export interface GlossaryEntry { source: string; target: string }
+export const MAX_GLOSSARY_ENTRIES = 20
+export const MAX_GLOSSARY_CHARS = 80
+
+/** Validated glossary, [] when absent, or null when malformed (400). */
+export function parseGlossary(value: unknown): GlossaryEntry[] | null {
+  if (value === undefined) return []
+  if (!Array.isArray(value) || value.length > MAX_GLOSSARY_ENTRIES) return null
+  const out: GlossaryEntry[] = []
+  for (const entry of value) {
+    const { source, target } = (entry ?? {}) as Record<string, unknown>
+    if (typeof source !== 'string' || typeof target !== 'string') return null
+    // One line per term: control characters and line breaks never reach the prompt.
+    const clean = (text: string) => text.replace(/[\p{Cc}\u2028\u2029]+/gu, ' ').replace(/\s+/g, ' ').trim()
+    const entrySource = clean(source)
+    const entryTarget = clean(target)
+    if (!entrySource || !entryTarget || entrySource.length > MAX_GLOSSARY_CHARS || entryTarget.length > MAX_GLOSSARY_CHARS) return null
+    out.push({ source: entrySource, target: entryTarget })
+  }
+  return out
+}
+
+/** Prompt line for the entries this text uses; '' when it uses none (no extra tokens). */
+export function glossaryInstruction(glossary: readonly GlossaryEntry[], text: string): string {
+  const used = glossary.filter(entry => text.includes(entry.source))
+  if (!used.length) return ''
+  return `\n- Use these renderings for the document's defined terms, inflected as grammar requires: ${used.map(e => `${e.source} = ${e.target}`).join('; ')}.`
 }
 
 function json(status: number, body: unknown): Response {
@@ -391,6 +425,10 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
 
   const { texts, source, target } = body ?? {}
   const mode = normalizeMtMode(body?.mode)
+  const glossary = parseGlossary(body?.glossary)
+  if (!glossary) {
+    return errorResponse(400, 'bad_request', `\`glossary\` must be at most ${MAX_GLOSSARY_ENTRIES} { source, target } strings of at most ${MAX_GLOSSARY_CHARS} characters.`)
+  }
   if (!Array.isArray(texts) || texts.some((t) => typeof t !== 'string')) {
     return errorResponse(400, 'bad_request', '`texts` must be an array of strings.')
   }
@@ -430,7 +468,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
   }
 
   // Public path stays on Cloudflare Workers AI.
-  const ai = await callWorkersAI(env.AI, texts, source, target, mode)
+  const ai = await callWorkersAI(env.AI, texts, source, target, mode, glossary)
   if (ai.ok) return json(200, { translations: ai.translations, engine: 'workers-ai', quality: ai.quality })
   return respondAfterWorkersAiFailure(ai)
 }
@@ -603,6 +641,7 @@ async function callWorkersAI(
   source: Lang,
   target: Lang,
   mode: MtMode = 'quality',
+  glossary: readonly GlossaryEntry[] = [],
 ): Promise<AiResult> {
   if (!ai) return { ok: false, reason: 'all_engines_failed', detail: 'ai_binding_missing' }
   lastWorkersAiDetail = undefined
@@ -626,7 +665,7 @@ async function callWorkersAI(
       let s: string | null
       try {
         if (mode === 'quality') {
-          const hedged = await hedgedLLM(boundAi, text, source, target, mode)
+          const hedged = await hedgedLLM(boundAi, text, source, target, mode, glossary)
           s = hedged?.text ?? null
           if (hedged) quality.routes[hedged.route]++
         } else {
@@ -653,7 +692,7 @@ async function callWorkersAI(
               if (unit.includes('\n')) {
                 // A packed list piece: the prompted LLM keeps line breaks; m2m100
                 // drops them, so its draft only counts when the lines still match.
-                u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode)
+                u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode, glossary)
                 if (u !== null && lineCount(u) !== lineCount(unit)) u = null
                 if (u === null) {
                   u = await callM2M100(boundAi, unit, source, target, unitFloorMs)
@@ -661,7 +700,7 @@ async function callWorkersAI(
                 }
               } else {
                 u = await callM2M100(boundAi, unit, source, target, unitFloorMs)
-                if (u === null) u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode)
+                if (u === null) u = await callLLM(boundAi, PRIMARY_MODEL, unit, source, target, unitPrimaryMs, mode, glossary)
               }
               if (u === null) {
                 ok = false
@@ -737,14 +776,15 @@ async function hedgedLLM(
   source: Lang,
   target: Lang,
   mode: MtMode,
+  glossary: readonly GlossaryEntry[] = [],
 ): Promise<{ text: string; route: 'primary' | 'secondary' } | null> {
   const settle = (route: Settled['route'], p: Promise<string | null>): Promise<Settled> =>
     p.then(
       (t) => ({ route, text: t }),
       (error: unknown) => ({ route, text: null, error }),
     )
-  const startSecondary = () => settle('secondary', callLLM(ai, SECONDARY_MODEL, text, source, target, undefined, mode))
-  const primary = settle('primary', callLLM(ai, PRIMARY_MODEL, text, source, target, undefined, mode))
+  const startSecondary = () => settle('secondary', callLLM(ai, SECONDARY_MODEL, text, source, target, undefined, mode, glossary))
+  const primary = settle('primary', callLLM(ai, PRIMARY_MODEL, text, source, target, undefined, mode, glossary))
 
   let timer: ReturnType<typeof setTimeout> | undefined
   const early = await Promise.race([
@@ -810,14 +850,17 @@ async function callLLM(
   target: Lang,
   budgetMs?: number,
   mode: MtMode = 'quality',
+  glossary: readonly GlossaryEntry[] = [],
 ): Promise<string | null> {
   const cap = outputTokenCap(model, text)
+  // Quality only: Fast keeps its short prompt.
+  const terms = mode === 'quality' ? glossaryInstruction(glossary, text) : ''
   let result: Awaited<ReturnType<AiBinding['run']>>
   try {
     result = await withTimeout(
       ai.run(model, {
         messages: [
-          { role: 'system', content: buildSystemPrompt(source, target, text, mode) },
+          { role: 'system', content: buildSystemPrompt(source, target, text, mode) + terms },
           { role: 'user', content: text },
         ],
         temperature: 0,
