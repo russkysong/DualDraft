@@ -760,12 +760,25 @@ async function callWorkersAI(
 /** How long the primary runs alone before the secondary starts alongside it.
  * The primary normally answers in about a second; on a stall it would hold the
  * paragraph for its whole wall budget before the secondary even began.
+ *
+ * Gemma's time grows with paragraph length (analytics 2026-11-20/21: p90 about
+ * 2.7 s for short texts, 6.4–7.4 s for 0.5–1.5 KB of text). A flat 5 s started
+ * Mistral (about 40 neurons a call against Gemma's 15) on a quarter of
+ * paragraphs and cancelled the loser (Workers AI logs it as 5026). So the wait
+ * grows by perByteMs per UTF-8 byte of text, up to maxMs.
  * Mutable so tests can shorten it. */
-export const HEDGE_AFTER = { ms: 5_000 }
+export const HEDGE_AFTER = { ms: 5_000, perByteMs: 4, maxMs: 20_000 }
+
+const utf8 = new TextEncoder()
+
+/** Hedge delay for one paragraph. */
+export function hedgeAfterMs(text: string): number {
+  return Math.min(HEDGE_AFTER.maxMs, HEDGE_AFTER.ms + HEDGE_AFTER.perByteMs * utf8.encode(text).length)
+}
 
 type Settled = { route: 'primary' | 'secondary'; text: string | null; error?: unknown }
 
-/** Primary first; if it has not answered within HEDGE_AFTER, race the
+/** Primary first; if it has not answered within hedgeAfterMs(text), race the
  * secondary against it and take the first usable translation. Each model is
  * still called at most once per paragraph, so the subrequest bound is the
  * same as the sequential ladder. A quota error is rethrown only when no model
@@ -790,7 +803,7 @@ async function hedgedLLM(
   const early = await Promise.race([
     primary,
     new Promise<null>((resolve) => {
-      timer = setTimeout(() => resolve(null), HEDGE_AFTER.ms)
+      timer = setTimeout(() => resolve(null), hedgeAfterMs(text))
     }),
   ])
   if (timer !== undefined) clearTimeout(timer)

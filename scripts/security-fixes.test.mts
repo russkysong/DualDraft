@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { AI_ATTEMPT_MS, HEDGE_AFTER, PRIMARY_MODEL, SECONDARY_MODEL, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
+import { AI_ATTEMPT_MS, HEDGE_AFTER, hedgeAfterMs, PRIMARY_MODEL, SECONDARY_MODEL, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../functions/api/translate.ts'
 import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../src/document-extract.ts'
 import {
   MAX_IMPORT_FILES,
@@ -365,9 +365,9 @@ function timedAi(delays: { primary: number | null; secondary: number | null }) {
 }
 
 async function hedgeRun(ai: { AI: unknown }, ip: string, mode?: 'fast') {
-  const savedHedge = HEDGE_AFTER.ms
+  const savedHedge = { ...HEDGE_AFTER }
   const savedPrimary = AI_ATTEMPT_MS.primary
-  HEDGE_AFTER.ms = 30
+  Object.assign(HEDGE_AFTER, { ms: 30, perByteMs: 0 })
   AI_ATTEMPT_MS.primary = 400
   try {
     const started = Date.now()
@@ -382,10 +382,43 @@ async function hedgeRun(ai: { AI: unknown }, ip: string, mode?: 'fast') {
     const body = (await response.json()) as { translations: string[]; quality: { routes: Record<string, number> } }
     return { status: response.status, body, ms: Date.now() - started }
   } finally {
-    HEDGE_AFTER.ms = savedHedge
+    Object.assign(HEDGE_AFTER, savedHedge)
     AI_ATTEMPT_MS.primary = savedPrimary
   }
 }
+
+test('the hedge waits longer for longer paragraphs, up to a cap', () => {
+  assert.equal(hedgeAfterMs(''), 5_000)
+  assert.equal(hedgeAfterMs('a'.repeat(500)), 7_000)
+  // Hangul is 3 UTF-8 bytes a character, so 300 characters wait like 900 bytes.
+  assert.equal(hedgeAfterMs('가'.repeat(300)), 8_600)
+  assert.equal(hedgeAfterMs('a'.repeat(10_000)), 20_000)
+})
+
+test('a long paragraph whose primary answers at 1.5x the short-text hedge starts no secondary', async () => {
+  const saved = { ...HEDGE_AFTER }
+  Object.assign(HEDGE_AFTER, { ms: 30, perByteMs: 0.5 })
+  const calls: string[] = []
+  const text = 'The Supplier shall deliver the goods. '.repeat(4).trim()
+  try {
+    const response = await onRequestPost({
+      request: new Request('https://dualdraft.test/api/translate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.49' },
+        body: JSON.stringify({ texts: [text], source: 'en', target: 'kr' }),
+      }),
+      env: { AI: { async run(model: string) {
+        calls.push(model)
+        await new Promise((resolve) => setTimeout(resolve, 45))
+        return { choices: [{ message: { content: '공급자는 물품을 인도한다. '.repeat(4).trim() }, finish_reason: 'stop' }] }
+      } } },
+    } as never)
+    assert.equal(response.status, 200)
+    assert.deepEqual(calls, [PRIMARY_MODEL])
+  } finally {
+    Object.assign(HEDGE_AFTER, saved)
+  }
+})
 
 test('a stalled primary is overtaken by the secondary instead of waiting out its budget', async () => {
   const ai = timedAi({ primary: null, secondary: 10 })
