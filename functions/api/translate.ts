@@ -819,8 +819,20 @@ async function hedgedLLM(
 
 function isWorkersAiQuotaError(err: unknown): boolean {
   const msg = err instanceof Error ? err.message : String(err)
-  return /3032|3036|4006|7008|daily free allocation|10,?000 neurons|neuron|quota|rate limit|capacity/i.test(msg)
+  if (isWorkersAiCapacityError(err)) return false
+  return /3032|3036|4006|7008|daily free allocation|10,?000 neurons|neuron|quota|rate limit/i.test(msg)
 }
+
+/** Workers AI 3040 ("Capacity temporarily exceeded"): transient and not the
+ * daily allocation. Analytics on 2026-11-21 showed these at about 4,400 of
+ * 10,000 neurons, so they are retried once and then fall down the ladder. */
+export function isWorkersAiCapacityError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err)
+  return /\b3040\b|capacity temporarily exceeded/i.test(msg)
+}
+
+/** Wait before the one retry after a capacity error. Mutable so tests can shorten it. */
+export const CAPACITY_RETRY_AFTER = { ms: 1_000 }
 
 /** Strip anything that might echo user text; keep error codes / model ids only. */
 function sanitizeAiError(err: unknown): string {
@@ -855,30 +867,37 @@ async function callLLM(
   const cap = outputTokenCap(model, text)
   // Quality only: Fast keeps its short prompt.
   const terms = mode === 'quality' ? glossaryInstruction(glossary, text) : ''
-  let result: Awaited<ReturnType<AiBinding['run']>>
-  try {
-    result = await withTimeout(
-      ai.run(model, {
-        messages: [
-          { role: 'system', content: buildSystemPrompt(source, target, text, mode) + terms },
-          { role: 'user', content: text },
-        ],
-        temperature: 0,
-        seed: 7,
-        // Both spellings are accepted across Workers AI chat model families.
-        // Pass both so the cap applies whichever the model
-        // reads — the unused one is ignored. Without it, llama defaults to ~256
-        // tokens and truncates long legal clauses.
-        max_tokens: cap,
-        max_completion_tokens: cap,
-        ...(MODEL_EXTRA_INPUT[model] ?? {}),
-      }),
-      budgetMs ?? attemptBudgetMs(model, text),
-    )
-  } catch (err) {
-    if (isWorkersAiQuotaError(err)) throw new WorkersAiQuotaError(err instanceof Error ? err.message : String(err))
-    lastWorkersAiDetail = `${model.split('/').pop()}:${sanitizeAiError(err)}`
-    return null
+  let result: Awaited<ReturnType<AiBinding['run']>> | undefined
+  for (let attempt = 0; result === undefined; attempt++) {
+    try {
+      result = await withTimeout(
+        ai.run(model, {
+          messages: [
+            { role: 'system', content: buildSystemPrompt(source, target, text, mode) + terms },
+            { role: 'user', content: text },
+          ],
+          temperature: 0,
+          seed: 7,
+          // Both spellings are accepted across Workers AI chat model families.
+          // Pass both so the cap applies whichever the model
+          // reads — the unused one is ignored. Without it, llama defaults to ~256
+          // tokens and truncates long legal clauses.
+          max_tokens: cap,
+          max_completion_tokens: cap,
+          ...(MODEL_EXTRA_INPUT[model] ?? {}),
+        }),
+        budgetMs ?? attemptBudgetMs(model, text),
+      )
+    } catch (err) {
+      if (isWorkersAiQuotaError(err)) throw new WorkersAiQuotaError(err instanceof Error ? err.message : String(err))
+      // One short retry on transient capacity; then the ladder moves on.
+      if (attempt === 0 && isWorkersAiCapacityError(err)) {
+        await new Promise((resolve) => setTimeout(resolve, CAPACITY_RETRY_AFTER.ms))
+        continue
+      }
+      lastWorkersAiDetail = `${model.split('/').pop()}:${sanitizeAiError(err)}`
+      return null
+    }
   }
   const choice = result?.choices?.[0]
   if (choice?.finish_reason === 'length') {
