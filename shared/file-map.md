@@ -54,7 +54,7 @@ One-line role for each production file. Agents use this to find edit targets.
 | `setup.sh` | `ollama create dualdraft-mt` from Modelfile |
 | `nmt/` | Agenda A EN→KR CTranslate2 scaffold (`serve.py` stdin/stdout; not wired yet) |
 | `README.md` | Setup |
-| `AGENTS.md` | No cloud fallback |
+| `AGENTS.md` / `AGENTS.private.md` | Public slim entry; private owner layer (gitignored) |
 
 ## Site
 
@@ -76,16 +76,16 @@ One-line role for each production file. Agents use this to find edit targets.
 | `consumer/ai-agent-kit/` | AI agent kit for translators (Path 2) |
 | `docs/` | choose-your-path, ai-agent-kit, agent-workspace, tests |
 | `skills/` | Maintainer agent skills (Path 3) |
-| `program.md` | Autoresearch loop contract (human-owned; Karpathy keep/discard) |
-| `scripts/autoresearch-eval.mts` | Immutable `val_score` metric — agents do not edit |
+| `program.private.md` | Autoresearch loop contract (local only; Karpathy keep/discard) |
+| `scripts/eval/autoresearch-eval.mts` | Immutable `val_score` metric — agents do not edit |
 | `scripts/en-kr-teacher-generate.py` | Agenda A overnight Qwen teacher (resume-safe) |
 | `scripts/en-kr-teacher-filter.mts` | Teacher pair filter (critical guards + register) |
 | `scripts/en-kr-finetune-opus.py` | Full Opus EN→KR fine-tune (MPS fp32, no LoRA) |
 | `scripts/en-kr-finetune-opus-chunked.sh` | Restart-every-N-steps wrapper (MPS thrash workaround) |
 | `scripts/en-kr-ft-to-ct2.sh` | FT checkpoint → CT2 int8 + separate vocabs |
 | `scripts/en-kr-bench-score.py` | Bench scorecard (digits/ops/chrF/COMET) |
-| `scripts/macos-chromium-launch.mjs` | Darwin-safe Chromium spawn (LaunchServices, isolated profile) |
-| `scripts/preview-layout-proof.mjs` | Headless preview layout assertions |
+| `scripts/devtools/macos-chromium-launch.mjs` | Darwin-safe Chromium spawn (LaunchServices, isolated profile) |
+| `scripts/devtools/preview-layout-proof.mjs` | Headless preview layout assertions |
 | `commands/` | Slash commands for dev workspace + AI agent kit pointer |
 | `.cursor-plugin/` | Cursor plugin manifest (pre-release) |
 | `.cursor/skills/dualdraft-translator/` | Path 2 translator skill (Cursor) |

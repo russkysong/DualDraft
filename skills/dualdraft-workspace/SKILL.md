@@ -22,8 +22,8 @@ Do not give chat users maintainer `skills/` or `npm run check` workflows.
 
 | Layer | Path | When to load |
 |-------|------|--------------|
-| L0 | `AGENTS.md` | Always (repo entry) |
-| L1 | `CONTEXT.md` | Pick task type → stage |
+| L0 | `AGENTS.private.md` if present, else `AGENTS.md` | Always (repo entry) |
+| L1 | `CONTEXT.private.md` if present, else `CONTEXT.md` / `docs/agent-workspace.md` | Pick task type → stage |
 | L3 | `shared/`, `_config/`, `skills/` | Per task / stage Inputs |
 | L4 | `stages/*/output/` | Prior stage handoffs |
 
@@ -74,7 +74,7 @@ Pipeline Status: dualdraft
 - Documents through the proxy are **never** stored or logged.
 - Never exec `/Applications/Chromium.app/Contents/MacOS/Chromium` (or any
   `*.app/Contents/MacOS/*` browser). That SIGABRTs and shows “Chromium quit
-  unexpectedly”. Layout proof uses `scripts/macos-chromium-launch.mjs`.
+  unexpectedly”. Layout proof uses `scripts/devtools/macos-chromium-launch.mjs`.
   UI verify: Cursor browser MCP. Never `killall Chromium`. Never Playwright
   `executablePath` pointed at the user’s Chromium.app.
 
@@ -86,7 +86,7 @@ Load selectively — do not read all skills every session:
 |-------|----------|
 | `dualdraft-format` | DOCX layout, markers, `bilingual.ts`, `langs.ts` |
 | `dualdraft-engine` | `engine.ts`, proxy, batching, translation |
-| `dualdraft-autoresearch` | keep/discard quality loop (`program.md`) |
+| `dualdraft-autoresearch` | keep/discard quality loop (`program.private.md` when present) |
 
 ## References
 

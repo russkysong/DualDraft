@@ -8,7 +8,7 @@
 | 02-implement | `stages/02-implement/CONTEXT.md` | same as plan task type |
 | 03-verify | `stages/03-verify/CONTEXT.md` | — |
 | 04-ship | `stages/04-ship/CONTEXT.md` | `dualdraft-ship` |
-| Quality loop | `program.md` | `dualdraft-autoresearch` |
+| Quality loop | `program.private.md` | `dualdraft-autoresearch` |
 
 ## Plan artifact shape
 

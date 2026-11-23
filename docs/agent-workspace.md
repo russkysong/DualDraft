@@ -20,8 +20,10 @@ Not yet published to Cursor Marketplace — local install and internal testing o
 
 | Component | Location |
 |-----------|----------|
-| Layer 0 routing | `AGENTS.md` |
-| Task routing | `CONTEXT.md` |
+| Layer 0 (public) | `AGENTS.md` — path picker + public hard rules |
+| Layer 0 (owner local) | `AGENTS.private.md` — full house rules / triggers (gitignored) |
+| Task routing (public) | `CONTEXT.md` — pointers to Path 2/3 |
+| Task routing (owner local) | `CONTEXT.private.md` / `program.private.md` (gitignored) |
 | Maintainer skills | `skills/dualdraft-*/SKILL.md` |
 | Slash commands | `commands/dualdraft-*.md` |
 | Cursor plugin manifest | `.cursor-plugin/plugin.json` (v0.1.0) |
@@ -46,8 +48,9 @@ equivalent when available.
 
 ### Without external plugin
 
-The repo alone is enough for basic use: `.cursor/rules/dualdraft.mdc` points
-agents to `AGENTS.md`. Trigger keywords **`setup`** and **`status`** still work.
+The repo alone is enough for basic use: `.cursor/rules/dualdraft.mdc` prefers
+`AGENTS.private.md` when present, otherwise public `AGENTS.md`. Owner trigger
+keywords **`setup`** and **`status`** live in the private layer.
 
 ## Trigger keywords
 
@@ -65,7 +68,7 @@ agents to `AGENTS.md`. Trigger keywords **`setup`** and **`status`** still work.
 | `dualdraft-engine` | Translation, proxy, batching |
 | `dualdraft-ship` | Build, deploy, 04-ship |
 
-Routing table with Skill column: `CONTEXT.md`.
+Routing table with Skill column: owner `CONTEXT.private.md` when present; otherwise this doc + `skills/`.
 
 These are **not** the same as the AI agent kit in `consumer/ai-agent-kit/`.
 

@@ -105,3 +105,9 @@ scripts/tests/translation-quality.test.mts
 scripts/eval/legal-stress-fidelity.mts
 scripts/devtools/format-qa-*
 scripts/devtools/merge-safe-bilingual.py
+
+# Owner-only agent layers (full house rules / ICM / quality loop)
+/AGENTS.private.md
+/CONTEXT.private.md
+/program.private.md
+/program.md

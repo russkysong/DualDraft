@@ -37,6 +37,12 @@ done
 
 echo "=== Layer 0 ==="
 check AGENTS.md
+check CONTEXT.md
+if [[ -f AGENTS.private.md ]]; then
+  echo "OK  AGENTS.private.md (owner local)"
+else
+  echo "NOTE  AGENTS.private.md absent (fine for public clones)"
+fi
 if [[ -e CLAUDE.md ]] || [[ -e .claude-plugin ]]; then
   echo "FAIL  Claude leftovers present (CLAUDE.md or .claude-plugin/)"
   FAIL=1

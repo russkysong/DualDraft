@@ -9,8 +9,8 @@ Use when the human wants overnight/autonomous **quality research** on DualDraft 
 
 ## Load
 
-1. `program.md` (repo root) — human-owned loop contract. Follow it.
-2. `scripts/autoresearch-eval.mts` — **do not edit**. Metric is `val_score` (lower is better).
+1. `program.private.md` (repo root, local) — human-owned loop contract. Follow it.
+2. `scripts/eval/autoresearch-eval.mts` — **do not edit**. Metric is `val_score` (lower is better).
 
 ## Method (Karpathy, adapted)
 
@@ -18,9 +18,9 @@ Three roles:
 
 | Role | DualDraft file | Who edits |
 |------|----------------|-----------|
-| Research org | `program.md` | Human |
+| Research org | `program.private.md` | Human |
 | Sandbox | `src/`, `functions/` | Agent, one idea per commit |
-| Physics / metric | `scripts/autoresearch-eval.mts` | Nobody in the loop |
+| Physics / metric | `scripts/eval/autoresearch-eval.mts` | Nobody in the loop |
 
 Loop: edit → commit → `npm run autoresearch:eval > run.log 2>&1` → grep `val_score` → keep if lower, else `git reset --hard HEAD~1`. Log `results.tsv` (untracked). Never log document body. Never call production translate.
 
