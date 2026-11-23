@@ -90,3 +90,18 @@ __pycache__/
 
 # Regression runner output (npm run regress); QA bot reads latest-<target>.json
 regress-results/
+
+# Local/private research tests (not for public CI)
+scripts/tests/en-kr-*
+scripts/tests/bible-defaults.test.mts
+scripts/tests/bilingual-html.test.mts
+scripts/tests/docx-fidelity.test.mts
+scripts/tests/format-spec.test.mts
+scripts/tests/legal-stress-fidelity.test.mts
+scripts/tests/local-mt-rules.test.mts
+scripts/tests/markers.test.mts
+scripts/tests/outline-indent.test.mts
+scripts/tests/translation-quality.test.mts
+scripts/eval/legal-stress-fidelity.mts
+scripts/devtools/format-qa-*
+scripts/devtools/merge-safe-bilingual.py

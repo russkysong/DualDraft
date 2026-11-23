@@ -5,7 +5,7 @@
 # A self-hosted runner must carry the label below, or change it here.
 #
 # Runs what a clean checkout can run: type check, workspace validation, every
-# scripts/*.test.mts, and the dependency audit. It does not run `npm test`,
+# scripts/tests/*.test.mts, and the dependency audit. It does not run `npm test`,
 # because that also runs `build:site`, which copies the untracked
 # `landing/media/`. Nothing here calls the live translate endpoint.
 name: CI
@@ -28,7 +28,7 @@ jobs:
           # wrangler, miniflare and pdfjs-dist declare engines node >=22.
           node-version: "22"
 
-      - name: Install ripgrep (scripts/validate-agent-workspace.sh uses rg)
+      - name: Install ripgrep (scripts/ci/validate-agent-workspace.sh uses rg)
         run: command -v rg || (sudo apt-get update -qq && sudo apt-get install -y -qq ripgrep)
 
       - name: Install
@@ -41,7 +41,7 @@ jobs:
         run: npm run validate:agent
 
       - name: Tests
-        run: node --import tsx --test scripts/*.test.mts
+        run: node --import tsx --test scripts/tests/*.test.mts
 
       - name: Dependency audit (high and above)
         run: npm run security

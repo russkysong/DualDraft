@@ -24,7 +24,7 @@ next stage runs; the agent reads whatever is on disk.
 | Translation engine / API | `stages/01-plan/` | `functions/api/translate.ts`, `src/engine.ts` | `dualdraft-engine` |
 | Verify only (code done) | `stages/03-verify/` | prior `output/*-plan.md` if it exists | `dualdraft-workspace` |
 | Deploy / release | `stages/04-ship/` | `stages/03-verify/output/` (must pass) | `dualdraft-ship` |
-| Quality research loop | `program.md` | `scripts/autoresearch-eval.mts` (do not edit) | `dualdraft-autoresearch` |
+| Quality research loop | `program.md` | `scripts/eval/autoresearch-eval.mts` (do not edit) | `dualdraft-autoresearch` |
 | Onboarding | `setup/questionnaire.md` | `_config/` templates | `dualdraft-workspace` |
 
 ## User paths (not ICM pipeline)
