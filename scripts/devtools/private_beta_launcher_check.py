@@ -7,7 +7,7 @@ import tempfile
 import unittest
 
 
-LAUNCHER = Path(__file__).resolve().parents[1] / "packaging/private-experimental-en-kr-beta/DualDraft-Experimental-EN-KR.sh"
+LAUNCHER = Path(__file__).resolve().parents[2] / "packaging/private-experimental-en-kr-beta/DualDraft-Experimental-EN-KR.sh"
 PACKAGER = LAUNCHER.parents[2] / "scripts/package-private-experimental-en-kr-beta.sh"
 MODEL = "opus-mt-tc-big-en-ko-ft-tokv3-data-v3-clean-plain-int8"
 
