@@ -11,6 +11,7 @@ export type ReviewIssueKind =
   | 'redaction'
   | 'inconsistency'
   | 'meaning'
+  | 'script'
 
 export interface ReviewIssue {
   blockIndex: number
@@ -103,6 +104,34 @@ function pushIssue(issues: ReviewIssue[], issue: ReviewIssue) {
     && existing.cell?.row === issue.cell?.row && existing.cell?.column === issue.cell?.column
     && existing.message === issue.message)) return
   issues.push(issue)
+}
+
+/** Words that mix Latin and Cyrillic letters: a look-alike letter typed in
+ * the wrong keyboard layout ("Тermination" with a Cyrillic Т, "СОК" with a
+ * Latin C) or two words run together. Spellcheck reads these as correct. */
+const LETTERS_RE = /[\p{L}\p{M}]+/gu
+const LATIN_RE = /\p{Script=Latin}/u
+const CYRILLIC_RE = /\p{Script=Cyrillic}/u
+
+export function mixedScriptWords(text: string): string[] {
+  const words = (text.match(LETTERS_RE) ?? []).filter(word => LATIN_RE.test(word) && CYRILLIC_RE.test(word))
+  return [...new Set(words)]
+}
+
+function scriptIssues(unit: Unit): ReviewIssue[] {
+  const issues: ReviewIssue[] = []
+  for (const [side, text] of [['source', unit.source], ['translation', unit.target]] as const) {
+    const words = mixedScriptWords(text)
+    if (!words.length) continue
+    issues.push({
+      blockIndex: unit.blockIndex,
+      ...(unit.cell ? { cell: unit.cell } : {}),
+      kind: 'script',
+      hard: true,
+      message: `Latin and Cyrillic letters mixed in the ${side}: ${words.slice(0, 3).map(word => `“${word}”`).join(', ')}`,
+    })
+  }
+  return issues
 }
 
 function rowIssues(unit: Unit, pair: LangPair): ReviewIssue[] {
@@ -245,6 +274,7 @@ export function reviewIssues(source: SourceBlock[], draft: SourceBlock[], pair: 
   const units = unitsOf(source, draft)
   const issues: ReviewIssue[] = []
   for (const unit of units) for (const issue of rowIssues(unit, pair)) pushIssue(issues, issue)
+  for (const unit of units) for (const issue of scriptIssues(unit)) pushIssue(issues, issue)
   for (const issue of termIssues(units, pair)) pushIssue(issues, issue)
   return issues
 }

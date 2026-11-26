@@ -97,6 +97,7 @@ scripts/tests/bible-defaults.test.mts
 scripts/tests/bilingual-html.test.mts
 scripts/tests/docx-fidelity.test.mts
 scripts/tests/format-spec.test.mts
+scripts/tests/mou-layout-docx.test.mts
 scripts/tests/legal-stress-fidelity.test.mts
 scripts/tests/local-mt-rules.test.mts
 scripts/tests/markers.test.mts

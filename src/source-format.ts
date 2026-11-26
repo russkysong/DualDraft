@@ -19,7 +19,7 @@ export function sourceRunStyle(run: Run): string {
 }
 
 type TextRange = { start: number; end: number }
-type HighlightRange = TextRange & { highlight: string }
+type StyledRange<V> = TextRange & { value: V }
 
 function trimmedRange(text: string, start: number, end: number): TextRange {
   const piece = text.slice(start, end)
@@ -43,34 +43,68 @@ function sentenceRanges(text: string): (TextRange & { complete: boolean })[] {
 
 const LEADING_LABEL = /^\s*([\p{L}\p{M}]+(?:[ \t]+[\p{L}\p{M}]+){0,3})[ \t]*[:：](?=\s*\S)/u
 
-export function translatedHighlightRuns(block: SourceBlock, text: string): Run[] | undefined {
-  if (block.kind !== 'paragraph' || !block.runs?.length || !text.trim()) return undefined
-  let offset = 0
-  const sourceRanges: HighlightRange[] = []
-  for (const run of block.runs) {
-    const start = offset
-    offset += run.text.length
-    if (!run.text || !run.highlight || !Object.hasOwn(HIGHLIGHTS, run.highlight)) continue
-    const last = sourceRanges.at(-1)
-    if (last && last.end === start && last.highlight === run.highlight) last.end = offset
-    else sourceRanges.push({ start, end: offset, highlight: run.highlight })
-  }
-  if (!sourceRanges.length) return undefined
-  const source = block.runs.map(run => run.text).join('')
-  const whole = trimmedRange(source, 0, source.length)
-  const fullColor = sourceRanges.find(range => whole.start < whole.end && range.start <= whole.start && range.end >= whole.end)
-  if (fullColor) return [{ text, highlight: fullColor.highlight }]
+/** A bracketed blank or placeholder on one line: "[   ]", "[Date]", "［ ］". */
+const BLANK = /[[［][^[\]［］\n]{0,80}[\]］]/gu
 
-  const targetRanges: HighlightRange[] = []
+/** Transferable run styles. Highlight keeps its colour name; bold and
+ * underline are on/off. Italic, colour and strike stay source-only. */
+type StyleKey = 'highlight' | 'b' | 'u'
+const STYLE_KEYS: readonly StyleKey[] = ['highlight', 'b', 'u']
+
+function styleOf(run: Run, key: StyleKey): string | undefined {
+  if (key === 'highlight') return run.highlight && Object.hasOwn(HIGHLIGHTS, run.highlight) ? run.highlight : undefined
+  return run[key] ? 'on' : undefined
+}
+
+/** Where one style sits in the translation, by the same rules for every style:
+ * the whole paragraph, a leading label before a colon, complete sentences with
+ * matching boundaries and order, and (bold/underline only) a leading name
+ * before the first comma, as in a party clause ("Kia Motors Corporation, a
+ * corporation…"). Unmatched partial phrases stay unmarked. */
+function transferRanges(source: string, ranges: StyledRange<string>[], text: string, key: StyleKey): StyledRange<string>[] {
+  const whole = trimmedRange(source, 0, source.length)
+  const full = ranges.find(range => whole.start < whole.end && range.start <= whole.start && range.end >= whole.end)
+  if (full) return [{ start: 0, end: text.length, value: full.value }]
+
+  const out: StyledRange<string>[] = []
   const sourceLabel = source.match(LEADING_LABEL)
   const targetLabel = text.match(LEADING_LABEL)
   if (sourceLabel && targetLabel) {
     const labelStart = sourceLabel[0].search(/\S/)
-    const color = sourceRanges.find(range =>
+    const styled = ranges.find(range =>
       range.start <= labelStart && range.end >= labelStart + sourceLabel[1].length &&
       !source.slice(sourceLabel[0].length, range.end).trim())
     const start = targetLabel[0].search(/\S/)
-    if (color) targetRanges.push({ start, end: start + targetLabel[1].length, highlight: color.highlight })
+    // Bold or underline that also covers the colon covers the target's colon
+    // too; a highlight stays on the label word alone.
+    const end = key !== 'highlight' && styled && styled.end >= sourceLabel[0].length ? targetLabel[0].length : start + targetLabel[1].length
+    if (styled) out.push({ start, end, value: styled.value })
+  }
+
+  if (key !== 'highlight' && !out.length) {
+    const lead = ranges.find(range => range.start <= whole.start)
+    const comma = text.search(/[,，、]/)
+    if (lead && !source.slice(whole.start, lead.end).match(/[,，、]/) && /^\s*[,，、]/.test(source.slice(lead.end))
+      && lead.end - whole.start <= source.length * 0.6 && comma > 0 && comma <= text.length * 0.6) {
+      const target = trimmedRange(text, 0, comma)
+      if (target.start < target.end) out.push({ ...target, value: lead.value })
+    }
+  }
+
+  // Highlighted blanks to fill in ("[   ]", "[date]"): the k-th bracket in the
+  // source maps to the k-th bracket in the translation when both hold the same
+  // number of brackets, wherever the sentence put them.
+  if (key === 'highlight') {
+    const sourceBlanks = [...source.matchAll(BLANK)]
+    const targetBlanks = [...text.matchAll(BLANK)]
+    if (sourceBlanks.length && sourceBlanks.length === targetBlanks.length) {
+      sourceBlanks.forEach((blank, k) => {
+        const start = blank.index
+        const styled = ranges.find(range => range.start <= start && range.end >= start + blank[0].length)
+        const target = targetBlanks[k]!
+        if (styled) out.push({ start: target.index, end: target.index + target[0].length, value: styled.value })
+      })
+    }
   }
 
   // shortcut: only transfer complete sentences in structurally parallel drafts.
@@ -80,29 +114,76 @@ export function translatedHighlightRuns(block: SourceBlock, text: string): Run[]
   if (sourceSentences.length === targetSentences.length) {
     let rangeIndex = 0
     for (const [i, sentence] of sourceSentences.entries()) {
-      while (sourceRanges[rangeIndex] && sourceRanges[rangeIndex].end <= sentence.start) rangeIndex++
-      const color = sourceRanges[rangeIndex]
+      while (ranges[rangeIndex] && ranges[rangeIndex].end <= sentence.start) rangeIndex++
+      const styled = ranges[rangeIndex]
       const target = targetSentences[i]
-      if (sentence.complete && target.complete && color && color.start <= sentence.start && color.end >= sentence.end) {
-        targetRanges.push({ start: target.start, end: target.end, highlight: color.highlight })
+      if (sentence.complete && target.complete && styled && styled.start <= sentence.start && styled.end >= sentence.end) {
+        out.push({ start: target.start, end: target.end, value: styled.value })
       }
     }
   }
-  if (!targetRanges.length) return undefined
+  // Keep the first of any overlapping ranges, in text order.
+  out.sort((a, b) => a.start - b.start)
+  return out.filter((range, i) => !out.slice(0, i).some(prev => prev.end > range.start))
+}
 
-  const runs: Run[] = []
-  let cursor = 0
-  for (const { start, end, highlight } of targetRanges) {
-    if (start < cursor) continue
-    if (start > cursor) runs.push({ text: text.slice(cursor, start) })
-    runs.push({ text: text.slice(start, end), highlight })
-    cursor = end
+/** Runs for a translation that carry the source's highlight, bold and
+ * underline wherever their position can be matched (see transferRanges). */
+export function translatedFormatRuns(block: SourceBlock, text: string): Run[] | undefined {
+  if (block.kind !== 'paragraph' || !block.runs?.length || !text.trim()) return undefined
+  const source = block.runs.map(run => run.text).join('')
+  const placed: { key: StyleKey; ranges: StyledRange<string>[] }[] = []
+  for (const key of STYLE_KEYS) {
+    const ranges: StyledRange<string>[] = []
+    let offset = 0
+    for (const run of block.runs) {
+      const start = offset
+      offset += run.text.length
+      const value = run.text ? styleOf(run, key) : undefined
+      // Whitespace between two styled runs does not break the style.
+      if (!value) {
+        if (run.text.trim()) continue
+        const last = ranges.at(-1)
+        if (last && last.end === start) last.end = offset
+        continue
+      }
+      const last = ranges.at(-1)
+      if (last && last.end === start && last.value === value) last.end = offset
+      else ranges.push({ start, end: offset, value })
+    }
+    for (const range of ranges) Object.assign(range, trimmedRange(source, range.start, range.end))
+    if (ranges.length) placed.push({ key, ranges: transferRanges(source, ranges, text, key) })
   }
-  if (cursor < text.length) runs.push({ text: text.slice(cursor) })
+  if (!placed.some(p => p.ranges.length)) return undefined
+
+  const cuts = new Set([0, text.length])
+  for (const { ranges } of placed) for (const range of ranges) { cuts.add(range.start); cuts.add(range.end) }
+  const points = [...cuts].sort((a, b) => a - b)
+  const runs: Run[] = []
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [start, end] = [points[i]!, points[i + 1]!]
+    if (start >= end) continue
+    const run: Run = { text: text.slice(start, end) }
+    for (const { key, ranges } of placed) {
+      const hit = ranges.find(range => range.start <= start && range.end >= end)
+      if (!hit) continue
+      if (key === 'highlight') run.highlight = hit.value
+      else run[key] = true
+    }
+    const last = runs.at(-1)
+    const same = last && last.highlight === run.highlight && last.b === run.b && last.u === run.u
+    if (same) last.text += run.text
+    else runs.push(run)
+  }
   return runs
 }
+
 
 export function paragraphAlignment(block: SourceBlock): 'left' | 'center' | 'right' {
   if (block.kind !== 'paragraph') return 'left'
   return !block.align || block.align === 'both' ? 'left' : block.align
 }
+
+/** Former name, kept for the public ReviewWorkspace stub. Same function: it
+ * now carries bold and underline as well as highlight. */
+export const translatedHighlightRuns = translatedFormatRuns

@@ -13,8 +13,11 @@ const xmlOf=async (blocks:SourceBlock[]) => (await JSZip.loadAsync(await (await 
 test('narrow table prose is left aligned without changing recovered column widths', needsRules, async()=>{
  const xml=await xmlOf([{kind:'table',rows:[['Item','Amount','Notes'],['Item 1','USD 12500','The supplier shall retain the delivery record.']]}])
  assert.equal((xml.match(/<w:jc w:val="left"\/>/g)??[]).length,12)
- assert.match(xml,/<w:gridCol w:w="5002"\/>/)
- assert.match(xml,/<w:gridCol w:w="4999"\/>/)
+ // Widths come from the private format (language-weighted); read them, don't pin them.
+ const { docxGrid }=await import('../../src/langs.ts')
+ const grid=docxGrid(pair)
+ assert.match(xml,new RegExp(`<w:gridCol w:w="${grid.source}"/>`))
+ assert.match(xml,new RegExp(`<w:gridCol w:w="${grid.target}"/>`))
  const html=buildBilingualHtml([{kind:'table',rows:[['Notes','Long natural spacing']]}],pair)
  assert.match(html,/table\.grid td \{[^}]*text-align:\s*left/)
 })
