@@ -6,7 +6,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "dev:api": "wrangler pages dev dist --port 8788",
+    "dev:api": "wrangler pages dev dist --port 23189",
     "build": "npm run build:single",
     "build:single": "vite build --mode singlefile && cp dist/index.html '▶ Open DualDraft.html'",
     "build:app": "vite build",
@@ -16,7 +16,7 @@
     "validate:agent": "bash scripts/ci/validate-agent-workspace.sh",
     "test": "bash scripts/ci/run-automated-tests.sh",
     "smoke:live": "tsx scripts/eval/live-smoke.mts",
-    "engine:setup": "bash engine/setup.sh",
+    "engine:setup": "node engine/setup.mjs",
     "engine:local": "node engine/launch.mjs",
     "engine:local:experimental": "DUALDRAFT_EXPERIMENTAL_EN_KO_NMT=1 node engine/launch.mjs",
     "stress:legal": "tsx scripts/eval/legal-stress-fidelity.mts",

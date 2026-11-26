@@ -177,7 +177,7 @@ test('local refusal saves healthy siblings and later batches, and Resume sends o
   setMtEngineRoute('local')
   setMtModeRoute('quality')
   globalThis.fetch = async (input, init) => {
-    assert.equal(input, 'http://127.0.0.1:8787/api/translate')
+    assert.equal(input, 'http://127.0.0.1:23173/api/translate')
     const body = JSON.parse(String(init?.body)) as { texts: string[]; mode: string }
     assert.equal(body.mode, 'quality')
     requested.push(body.texts)

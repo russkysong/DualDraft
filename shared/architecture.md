@@ -9,9 +9,9 @@ file is the agent reference.
 Browser (Svelte app)
   ├─ Hosted: POST /api/translate
   │    → functions/api/translate.ts (Cloudflare Pages Function)
-  │      ├─ public: Cloudflare AI (Llama → Gemma → m2m100)
-  │      └─ owner-unlocked: DeepL → Cloudflare AI
-  └─ Local: POST http://127.0.0.1:8787/api/translate
+  │      ├─ public: Cloudflare AI (Gemma 4 → Mistral Small 3.1 → guarded m2m100 floor)
+  │      └─ owner-unlocked: DeepL only (typed error on failure; no Workers AI fallback)
+  └─ Local: POST http://127.0.0.1:23173/api/translate
        → engine/server.mts → Ollama (never silent cloud fallback)
 ```
 
@@ -54,6 +54,10 @@ The Hosted vs Local (Ollama) toggle (`dualdraft.mtEngine`) appears only on
 `npm run engine:local` and never falls back to Workers AI / DeepL. Use
 Local to develop rule-pack exceptions, then smoke Hosted when quota allows.
 See `engine/README.md` and `stages/02-implement/output/local-mt-engine-implementation.md`.
+
+Experimental private EN→KR CTranslate2 NMT stays Mac-local only. Public
+try-online and Free Hosted remain Workers AI until Agenda A gates pass and an
+explicit hosting override is recorded (`docs/model-checkpoint.md`).
 
 ## Fast / Quality modes
 

@@ -35,10 +35,10 @@ The format is the product; the machine translation is just the starting point.
 
 ## How to use it
 
-1. **[Open the app](https://dualdraft.pages.dev/app/)** and drop a `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md` (or click to browse).
+1. **[Open the app](https://dualdraft.pages.dev/app/)** and drop a `.docx`, `.hwpx`, `.pdf`, `.txt`, `.html`, or `.md` (or click to browse). For a first online try, use a short file.
 2. Check the detected language pair — override source/target in the file strip if needed.
-3. **Preview sample** translates the first three substantive paragraphs so you can sanity-check before committing.
-4. Edit the document name if needed, then **Translate & generate**. The language
+3. **Preview sample** translates the first three substantive paragraphs so you can sanity-check before committing. Prefer this before a full translate on Free Hosted (shared daily Workers AI capacity).
+4. Edit the document name if needed, then **Translate document**. The language
    direction is added automatically, for example `brief.kr-ru.docx`. Review in Word.
 
 **Skeleton mode** needs no engine at all: it generates the two-column layout with
@@ -97,7 +97,7 @@ entirely, the request fails with a typed error; document text is never sent to
 another provider.
 
 The downloaded copy, and the app when served on `localhost`, also has a **Local** engine option (the hosted site does not show it). It sends requests only to a loopback
-engine at `127.0.0.1:8787` backed by Ollama (`npm run engine:setup`, then
+engine at `127.0.0.1:23173` backed by Ollama (`npm run engine:setup`, then
 `npm run engine:local`; see [engine/README.md](engine/README.md)). Local mode
 never falls back to the cloud.
 
@@ -167,8 +167,8 @@ hosting is on Cloudflare Pages, deployed by `wrangler` from the local checkout.
 
 ```bash
 npm install
-npm run dev:api      # terminal A — the proxy at :8788 (reads .dev.vars)
-npm run dev          # terminal B — the app at :5173 (proxies /api → :8788)
+npm run dev:api      # terminal A — the proxy at :23189 (reads .dev.vars)
+npm run dev          # terminal B — the app at :23187 (proxies /api → :23189)
 npm run check        # svelte-check + tsc (app, node, functions)
 npm run build        # single-file build → ./▶ Open DualDraft.html (gitignored)
 ```
@@ -185,7 +185,8 @@ KV rate-limit counters — never document text.
 ## Privacy
 
 - DualDraft does **not store or log** document text. Paragraphs are relayed in flight to Cloudflare Workers AI (DeepL only on the owner-unlock path). Local mode sends nothing off the machine.
-- No telemetry, no analytics, no accounts; the user needs no key.
+- No accounts; the user needs no key. The public marketing site may load Cloudflare Web Analytics for page views only — that beacon never receives document text.
+- Free Hosted capacity is a shared daily Workers AI allowance (resets 00:00 UTC). Prefer **Preview sample** for marketing demos; if the engine pauses for capacity, completed paragraphs stay saved and Resume works after the reset.
 - The owner's DeepL key lives only as an encrypted Cloudflare secret, never in the page.
 - Skeleton mode runs entirely in the browser — zero network calls.
 

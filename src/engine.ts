@@ -27,6 +27,7 @@ import {
 } from './markers'
 import { loadUnlock } from './storage'
 import { definedTerms, glossaryFor, learnRenderings, quotesTerm, type GlossaryEntry } from './glossary'
+import { localizeQuotes } from './quotes'
 import { availableEngine } from './app-environment'
 import { scriptShare, normalizeProtectedPlaceholders, translationFidelityFailures } from '../functions/lib/translation-review'
 
@@ -91,9 +92,39 @@ export interface EngineOptions {
 
 /** Where the proxy lives. Same-origin when served over http(s); the hosted
  * Cloudflare Pages deployment when running from a downloaded file:// page.
- * Local mode always targets the loopback engine — never cloud. */
+ * Local mode always targets the loopback engine — never cloud.
+ * 23173 sits in IANA's unassigned 23054–23271 block, below Linux ephemeral ports. */
 const HOSTED_BASE = 'https://dualdraft.pages.dev'
-const LOCAL_ENGINE_BASE = 'http://127.0.0.1:8787'
+export const LOCAL_ENGINE_PORT = 23173
+
+/** Loopback origin only. A page can name the bound port with `?engine=` or
+ * `#engine=` (a port, or `http://127.0.0.1:<port>`). Anything else is ignored
+ * so the query cannot point Local mode at another machine. */
+export function localEngineBase(loc?: { search?: string; hash?: string }): string {
+  const source = loc ?? (typeof window !== 'undefined' ? window.location : undefined)
+  const chosen = source ? loopbackEngineOrigin(source.search ?? '', source.hash ?? '') : null
+  return chosen ?? `http://127.0.0.1:${LOCAL_ENGINE_PORT}`
+}
+
+function loopbackEngineOrigin(search: string, hash: string): string | null {
+  const raw =
+    new URLSearchParams(search).get('engine') ??
+    new URLSearchParams(hash.replace(/^#/, '')).get('engine')
+  if (!raw) return null
+  if (/^\d+$/.test(raw)) {
+    const port = Number(raw)
+    if (!Number.isInteger(port) || port < 1 || port > 65535) return null
+    return `http://127.0.0.1:${port}`
+  }
+  try {
+    const url = new URL(raw)
+    if (url.protocol !== 'http:' || !url.port) return null
+    if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') return null
+    return `http://127.0.0.1:${url.port}`
+  } catch {
+    return null
+  }
+}
 
 export type MtEngineRoute = 'hosted' | 'local'
 export type MtModeRoute = 'fast' | 'quality'
@@ -118,7 +149,7 @@ export function setMtModeRoute(mode: MtModeRoute): void {
 }
 
 export function apiBase(route: MtEngineRoute = mtEngineRoute): string {
-  if (route === 'local') return LOCAL_ENGINE_BASE
+  if (route === 'local') return localEngineBase()
   return typeof window !== 'undefined' && window.location.protocol === 'file:' ? HOSTED_BASE : ''
 }
 
@@ -373,7 +404,7 @@ export async function translateParagraphs(
     arr[part] = text.trim()
     collected.set(idx, arr)
     if (collectedCount.get(idx) === partCount.get(idx)) {
-      const joined = restoreRedactionLabels(arr.join(' ').trim(), redactionOf[idx] ?? [])
+      const joined = localizeQuotes(restoreRedactionLabels(arr.join(' ').trim(), redactionOf[idx] ?? []), pair.target)
       emitWork(idx, markerOf[idx] ? `${markerOf[idx]} ${joined}` : joined)
     }
   }

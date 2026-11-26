@@ -13,7 +13,7 @@ Ask every question in one pass. The user may answer in a single message.
 
 3. **Production URL** — where is the app hosted? Default: `https://dualdraft.pages.dev/app/`.
 
-4. **Default dev ports** — Vite app port and wrangler API port. Default: `5173` and `8788`.
+4. **Default dev ports** — Vite app port and wrangler API port. Default: `23187` and `23189`.
 
 5. **Translation engine preference** — primary engine for local dev. Default: `DeepL` (requires `.dev.vars` key + unlock passphrase). Alternative: `fallback-only` (no key, tests Cloudflare AI path).
 

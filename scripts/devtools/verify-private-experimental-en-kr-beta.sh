@@ -26,8 +26,8 @@ case "$TREE" in
   "$ROOT"|"$ROOT"/*) die "Fresh tree must not be inside the development checkout" ;;
 esac
 
-# Use a free port so a leftover engine on 8787 cannot contaminate the smoke
-export DUALDRAFT_ENGINE_PORT="${DUALDRAFT_ENGINE_PORT:-8797}"
+# Use a free port so a leftover engine on 23173 cannot contaminate the smoke.
+export DUALDRAFT_ENGINE_PORT="${DUALDRAFT_ENGINE_PORT:-23177}"
 export DUALDRAFT_BETA_SMOKE=1
 export DUALDRAFT_BETA_SMOKE_OUT="$REPORT_DIR/smoke-out"
 mkdir -p "$DUALDRAFT_BETA_SMOKE_OUT"

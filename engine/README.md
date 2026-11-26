@@ -9,21 +9,21 @@ Named model: **`dualdraft-mt`** (like LDS `irac-coach`).
 
 1. [Ollama](https://ollama.com) installed and running
 2. Base model pulled: `ollama pull qwen3.5:9b`
-3. Named model created: `npm run engine:setup` (or `bash engine/setup.sh`)
+3. Named model created: `npm run engine:setup` (Node; works in cmd, PowerShell, and bash). `bash engine/setup.sh` still runs that same script.
 4. Repo deps: `npm install` (uses `tsx`)
 
 ## Start
 
 ```bash
 npm run engine:setup   # once: builds dualdraft-mt from engine/Modelfile
-npm run engine:local   # → http://127.0.0.1:8787/api/translate
+npm run engine:local   # → http://127.0.0.1:23173/api/translate
 ```
 
 Optional env:
 
 | Variable | Default | Meaning |
 |----------|---------|---------|
-| `DUALDRAFT_ENGINE_PORT` | `8787` | Listen port |
+| `DUALDRAFT_ENGINE_PORT` | `23173` | Listen port |
 | `OLLAMA_URL` | `http://127.0.0.1:11434` | Ollama API |
 | `DUALDRAFT_OLLAMA_MODEL` | `dualdraft-mt` | Named model |
 | `DUALDRAFT_BASE_MODEL` | `qwen3.5:9b` | Base for `engine:setup` only |
@@ -31,7 +31,9 @@ Optional env:
 ## App usage
 
 In DualDraft UI, choose **Local (Ollama)**. The client posts to
-`http://127.0.0.1:8787` only — not `dualdraft.pages.dev`.
+`http://127.0.0.1:23173` only — not `dualdraft.pages.dev`. If that port is
+taken, the process prints the port it bound; open the app with `#engine=`
+set to that port.
 
 ## Rule pack
 
@@ -43,7 +45,7 @@ system prompt still comes from `buildSystemPrompt` per request.
 ## Health
 
 ```bash
-curl -s http://127.0.0.1:8787/health
+curl -s http://127.0.0.1:23173/health
 ```
 
 ## Experimental private EN→KR (opt-in)
@@ -51,6 +53,8 @@ curl -s http://127.0.0.1:8787/health
 **Not a release.** Opt-in private preview of the pinned `data-v3-clean-plain@800`
 CTranslate2 model for Local `en`→`kr` only.
 Agenda A quality gates remain FAIL / UNMEASURED. Public deployment stays blocked.
+Marketing try-online uses Workers AI on Pages; this NMT path stays Mac-local
+until quality gates pass and an explicit hosting override is recorded.
 
 Prerequisites:
 
@@ -65,10 +69,12 @@ Prerequisites:
 
 Launch (loopback only):
 
+`npm run engine:local:experimental` sets the variable with Unix shell syntax, so that script is bash-only (Git Bash or WSL on Windows). The release path is `npm run engine:local`.
+
 ```bash
 export DUALDRAFT_EXPERIMENTAL_EN_KO_NMT=1
 npm run engine:local:experimental
-# → http://127.0.0.1:8787  (en→kr uses NMT; other pairs still need Ollama)
+# → http://127.0.0.1:23173  (en→kr uses NMT; other pairs still need Ollama)
 ```
 
 Or:

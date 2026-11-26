@@ -12,7 +12,7 @@ Browser
   ├─ Hosted → POST /api/translate → functions/api/translate.ts
   │    ├─ DeepL (DEEPL_API_KEY, unlock-gated)
   │    └─ Workers AI: Gemma 4 → Mistral Small 3.1 → guarded m2m100 floor
-  └─ Local → POST http://127.0.0.1:8787/api/translate → engine/server.mts → Ollama `dualdraft-mt`
+  └─ Local → POST http://127.0.0.1:23173/api/translate → engine/server.mts → Ollama `dualdraft-mt`
        (never silent cloud fallback; shared rule pack in functions/lib/mt-rules.ts)
        Setup once: `npm run engine:setup` (like LDS `irac-coach`)
 ```

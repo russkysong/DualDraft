@@ -49,9 +49,10 @@ One-line role for each production file. Agents use this to find edit targets.
 | File | Role |
 |------|------|
 | `server.mts` | Ollama-backed POST /api/translate |
-| `launch.mjs` | Start local server on :8787 |
+| `launch.mjs` | Start local server on :23173 |
 | `Modelfile` | Named Ollama model `dualdraft-mt` (LDS-style) |
-| `setup.sh` | `ollama create dualdraft-mt` from Modelfile |
+| `setup.mjs` | `ollama create dualdraft-mt` from Modelfile (`npm run engine:setup`) |
+| `setup.sh` | `exec node` wrapper so `bash engine/setup.sh` still works |
 | `nmt/` | Agenda A EN→KR CTranslate2 scaffold (`serve.py` stdin/stdout; not wired yet) |
 | `README.md` | Setup |
 | `AGENTS.md` / `AGENTS.private.md` | Public slim entry; private owner layer (gitignored) |

@@ -52,11 +52,11 @@ test('public translation cannot be switched to loopback even by a stale caller',
 })
 
 test('downloaded files and loopback hosts retain Local and elevated limits', async () => {
-  for (const url of ['file:///tmp/DualDraft.html', 'http://localhost:5173/', 'http://127.0.0.1:5173/', 'http://[::1]:5173/']) {
+  for (const url of ['file:///tmp/DualDraft.html', 'http://localhost:23187/', 'http://127.0.0.1:23187/', 'http://[::1]:23187/']) {
     await browserAt(url, () => {
       assert.equal(loadMtEngineChoice(), 'local')
       setMtEngineRoute('local')
-      assert.equal(apiBase(), 'http://127.0.0.1:8787')
+      assert.equal(apiBase(), 'http://127.0.0.1:23173')
       assert.equal(sizeEntitlementFor({ local: getMtEngineRoute() === 'local', unlocked: false }), 'elevated')
       setMtEngineRoute('hosted')
       assert.equal(apiBase(), url.startsWith('file:') ? 'https://dualdraft.pages.dev' : '')

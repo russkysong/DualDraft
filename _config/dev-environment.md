@@ -6,8 +6,8 @@ Local setup defaults. Populated by `setup` questionnaire.
 
 | Service | Port | Command |
 |---------|------|---------|
-| Vite app | 5173 | `npm run dev` |
-| API proxy | 8788 | `npm run dev:api` |
+| Vite app | 23187 | `npm run dev` |
+| API proxy | 23189 | `npm run dev:api` |
 
 Vite proxies `/api` to the wrangler dev server (see `vite.config.ts`).
 
@@ -16,7 +16,7 @@ Vite proxies `/api` to the wrangler dev server (see `vite.config.ts`).
 Copy `.dev.vars.example` to `.dev.vars` and set `DEEPL_API_KEY` and
 `DEEPL_UNLOCK` for the owner-unlocked DeepL flow.
 Key ends in `:fx` on the DeepL Free plan. Visit
-`http://localhost:5173/#unlock=<passphrase>` once to store the unlock token
+`http://127.0.0.1:23187/#unlock=<passphrase>` once to store the unlock token
 in that browser.
 
 Engine mode for local dev: **DeepL**

@@ -54,10 +54,12 @@ export default defineConfig(({ command, mode }) => {
       assetsDir: hostedBuild ? 'app/assets' : 'assets',
     },
     server: {
-      // Forward /api/* to `npm run dev:api` (wrangler pages dev on :8788).
+      port: 23187,
+      strictPort: true,
+      // Forward /api/* to `npm run dev:api` (wrangler pages dev on :23189).
       // DeepL still requires `.dev.vars` plus a matching `/app/#unlock=...`.
       proxy: {
-        '/api': 'http://127.0.0.1:8788',
+        '/api': 'http://127.0.0.1:23189',
       },
     },
   }

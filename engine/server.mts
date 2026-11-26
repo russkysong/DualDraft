@@ -10,7 +10,7 @@
  * Usage: node --import tsx engine/server.mts
  * Or:    npm run engine:local
  */
-import { existsSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import http from 'node:http'
 import { fileURLToPath } from 'node:url'
 import { normalizeProtectedPlaceholders, translationFidelityFailures } from '../functions/lib/translation-review.ts'
@@ -66,7 +66,8 @@ const {
   ? { ...(await import('./nmt/child.mts')), ...(await import('./nmt/pinned.mts')) }
   : NMT_ABSENT
 
-const PORT = Number(process.env.DUALDRAFT_ENGINE_PORT || 8787)
+/** Preferred listen port. IANA 23054–23271 is unassigned; stay under 32768. */
+const PREFERRED_PORT = Number(process.env.DUALDRAFT_ENGINE_PORT || 23173)
 const OLLAMA_URL = (process.env.OLLAMA_URL || 'http://127.0.0.1:11434').replace(/\/$/, '')
 const OLLAMA_MODEL = process.env.DUALDRAFT_OLLAMA_MODEL || 'dualdraft-mt'
 const MAX_TEXTS = 8
@@ -589,7 +590,7 @@ export const server = http.createServer(async (req, res) => {
     return
   }
 
-  const url = new URL(req.url || '/', `http://127.0.0.1:${PORT}`)
+  const url = new URL(req.url || '/', 'http://127.0.0.1')
   if (req.method === 'GET' && (url.pathname === '/' || url.pathname === '/health')) {
     const nmtPart = await nmtHealthPayload()
     json(res, 200, {
@@ -747,16 +748,43 @@ process.on('SIGINT', () => {
   process.exit(0)
 })
 
-if (process.env.DUALDRAFT_ENGINE_NO_LISTEN !== '1')
-  server.listen(PORT, '127.0.0.1', () => {
-    const exp = experimentalEnKoNmtEnabled()
+function announceBound(port: number) {
+  const file = process.env.DUALDRAFT_ENGINE_PORT_FILE
+  if (file) writeFileSync(file, String(port))
+  const exp = experimentalEnKoNmtEnabled()
+  console.error(
+    `[dualdraft-local] http://127.0.0.1:${port}/api/translate model=${exp ? PINNED_MODEL_ID : OLLAMA_MODEL}`,
+  )
+  if (PREFERRED_PORT !== 0 && port !== PREFERRED_PORT) {
+    console.error(`[dualdraft-local] ${PREFERRED_PORT} was in use; open the app with #engine=${port}`)
+  }
+  if (exp) {
     console.error(
-      `[dualdraft-local] http://127.0.0.1:${PORT}/api/translate model=${exp ? PINNED_MODEL_ID : OLLAMA_MODEL}`,
+      `[dualdraft-local] experimental EN→KR NMT enabled (${PINNED_EXPERIMENT}); other pairs still use Ollama when requested`,
     )
-    if (exp) {
-      console.error(
-        `[dualdraft-local] experimental EN→KR NMT enabled (${PINNED_EXPERIMENT}); other pairs still use Ollama when requested`,
-      )
+  }
+  console.error('[dualdraft-local] never falls back to Workers AI / Groq / DeepL')
+}
+
+function listenLocal() {
+  const onListening = () => {
+    server.off('error', onBusy)
+    const addr = server.address()
+    announceBound(typeof addr === 'object' && addr ? addr.port : PREFERRED_PORT)
+  }
+  const onBusy = (err: NodeJS.ErrnoException) => {
+    server.off('listening', onListening)
+    if (err.code !== 'EADDRINUSE' || PREFERRED_PORT === 0) {
+      console.error(`[dualdraft-local] listen_failed: ${err.message}`)
+      process.exit(1)
     }
-    console.error('[dualdraft-local] never falls back to Workers AI / Groq / DeepL')
-  })
+    console.error(`[dualdraft-local] ${PREFERRED_PORT} is in use; binding an OS-assigned port`)
+    server.once('listening', onListening)
+    server.listen(0, '127.0.0.1')
+  }
+  server.once('error', onBusy)
+  server.once('listening', onListening)
+  server.listen(PREFERRED_PORT, '127.0.0.1')
+}
+
+if (process.env.DUALDRAFT_ENGINE_NO_LISTEN !== '1') listenLocal()

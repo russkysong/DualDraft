@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Launch DualDraft Local MT engine on 127.0.0.1:8787.
+ * Launch DualDraft Local MT engine on 127.0.0.1:23173.
  * Mirror of Legaldoomscrolling engine/launch.py pattern.
  */
 import { spawn } from 'node:child_process'

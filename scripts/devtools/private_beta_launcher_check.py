@@ -80,10 +80,22 @@ exit 0''', venv_bin / "python")
         self.assertIn("Python 3.10+ required", result.stderr)
         self.assertFalse((self.root / "network").exists())
 
-    def test_custom_port_rejected_for_browser_launch(self):
+    def test_custom_port_is_opened_with_the_engine_hash(self):
+        self.command("osascript", 'printf "%s\\n" "$@" >> "$TEST_ROOT/opened"')
+        self.command("open", 'printf "%s\\n" "$@" >> "$TEST_ROOT/opened"')
+        self.command("node", '''if [[ "$1" == "-p" ]]; then echo "${TEST_NODE_MAJOR:-20}"; exit; fi
+if [[ "$1" == "-v" ]]; then echo "v${TEST_NODE_MAJOR:-20}.0.0"; exit; fi
+if [[ "$1" == "engine/launch.mjs" ]]; then
+  echo $$ > "$TEST_ROOT/started.pid"
+  touch "$TEST_ROOT/ready"
+  sleep 2
+  exit 0
+fi
+exit 0''')
         result = self.run_launcher(DUALDRAFT_ENGINE_PORT="8801", DUALDRAFT_BETA_SMOKE="0")
-        self.assertIn("8787", result.stderr)
-        self.assertNotEqual(result.returncode, 0)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertNotIn("requires port", result.stderr)
+        self.assertIn("#engine=8801", result.stdout)
         self.assertFalse((self.root / "network").exists())
 
     def test_stale_pid_is_not_killed_on_prerequisite_failure(self):
