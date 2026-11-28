@@ -4,7 +4,7 @@
  * This is intentionally outside `npm test`: it needs network access and spends
  * a small amount of the public Workers AI allowance.
  */
-import { hasPhraseLoop } from '../functions/api/translate.ts'
+import { hasPhraseLoop } from '../../functions/api/translate.ts'
 
 const BASE = process.argv[2] ?? 'https://dualdraft.pages.dev'
 const LANGS = ['kr', 'en', 'ru', 'jp'] as const

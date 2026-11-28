@@ -2,7 +2,7 @@
 # Clean-install verification from a fresh directory (independent of the dev checkout).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 OUT_ROOT="${DUALDRAFT_BETA_OUT:-$ROOT/stages/03-verify/output/private-experimental-en-kr-beta}"
 VERSION="${DUALDRAFT_BETA_VERSION:-0.1.2-experimental-en-kr}"
 PKG_NAME="dualdraft-experimental-en-kr-beta-${VERSION}"

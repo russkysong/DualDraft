@@ -2,8 +2,8 @@
 import { writeFileSync, readFileSync, mkdirSync } from 'node:fs'
 import { join } from 'node:path'
 import { homedir } from 'node:os'
-import { buildBilingualDoc } from '../src/bilingual.ts'
-import { outputFileName } from '../src/output-name.ts'
+import { buildBilingualDoc } from '../../src/bilingual.ts'
+import { outputFileName } from '../../src/output-name.ts'
 import JSZip from 'jszip'
 
 const cache = join(homedir(), '.cache/dualdraft/nmt/private-preview')

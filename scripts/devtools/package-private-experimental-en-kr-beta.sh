@@ -2,7 +2,7 @@
 # Assemble private experimental EN→KR beta ZIP (no publish).
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT="$(cd "$(dirname "$0")/../.." && pwd)"
 cd "$ROOT"
 
 VERSION="${DUALDRAFT_BETA_VERSION:-0.1.2-experimental-en-kr}"

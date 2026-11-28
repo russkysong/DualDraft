@@ -26,7 +26,7 @@ test('pdf.ts requests packed Adobe CMaps (CID Korean/Japanese)', async () => {
 })
 
 test('dev server and site build expose /cmaps for the browser PDF path', async () => {
-  const vite = await readFile(new URL('../vite.config.ts', import.meta.url), 'utf8')
+  const vite = await readFile(new URL('../../vite.config.ts', import.meta.url), 'utf8')
   const pkg = await readFile(new URL('../../package.json', import.meta.url), 'utf8')
   assert.match(vite, /\/cmaps/)
   assert.match(vite, /pdfjs-dist/)

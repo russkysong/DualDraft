@@ -8,7 +8,7 @@ import { createInterface } from 'node:readline'
 import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
 for (const signal of ['SIGINT', 'SIGTERM'] as const) {
   test(`local launcher forwards ${signal} and waits for its server`, { timeout: 10_000 }, async () => {

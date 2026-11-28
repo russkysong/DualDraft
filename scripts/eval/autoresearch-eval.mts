@@ -40,15 +40,15 @@ import { readFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { detectLang } from '../src/langs.ts'
-import { extractTxtBlocks } from '../src/document-extract.ts'
-import { extractParagraphsFromPdf } from '../src/pdf.ts'
-import { splitSentenceUnits } from '../functions/api/translate.ts'
-import { LEADING_STRUCTURAL_MARKER } from '../src/markers.ts'
-import { hasPrivateRules } from './fixtures/private-parts.mts'
+import { detectLang } from '../../src/langs.ts'
+import { extractTxtBlocks } from '../../src/document-extract.ts'
+import { extractParagraphsFromPdf } from '../../src/pdf.ts'
+import { splitSentenceUnits } from '../../functions/api/translate.ts'
+import { LEADING_STRUCTURAL_MARKER } from '../../src/markers.ts'
+import { hasPrivateRules } from '../fixtures/private-parts.mts'
 import { readSaved, termConsistency } from './term-consistency.mts'
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..')
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), '../..')
 
 const TEST_FILES = [
   'scripts/tests/langs-detect.test.mts',

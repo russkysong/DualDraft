@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { definedTerms, quoteStyles, stems, termConsistency } from './term-consistency.mts'
+import { definedTerms, quoteStyles, stems, termConsistency } from '../eval/term-consistency.mts'
 
 const pair = { source: 'en', target: 'ru' }
 

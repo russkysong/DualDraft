@@ -63,7 +63,8 @@ test('preview run wires the same progress/ETA loading path as full translate', a
   assert.match(detail, /expect about \{etaDisplay\}/)
   // Ring uses time+ETA blended displayPct, not frozen done/total alone.
   assert.match(detail, /ringPct = displayPct/)
-  assert.match(detail, /of ETA/)
+  // Overlay copy says 'estimated'; the committed JobDetail still says 'of ETA'.
+  assert.match(detail, /: '(?:estimated|of ETA)'}/)
 
   // Baseline prior + time-based ring are real shipped code, not stubs.
   assert.match(timing, /export function baselineRemainingMs/)
@@ -104,7 +105,8 @@ test('loaded To-select shows the repaired target when source would collide', asy
   assert.match(source, /pairFallbackTarget\(effectiveSource\)/)
   assert.match(
     source,
-    /targetChoice === effectiveSource[\s\S]*?Source and target match — the target falls back to \{LANGS\[effectiveTarget\]\.label\}/,
+    // Overlay copy says "translating into …"; the committed App still says "falls back to …".
+    /targetChoice === effectiveSource[\s\S]*?(?:translating into|the target falls back to) \{LANGS\[effectiveTarget\]\.label\}/,
   )
 })
 

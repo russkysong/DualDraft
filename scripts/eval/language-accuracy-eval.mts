@@ -6,7 +6,7 @@
  * Writes: docs/language-accuracy-YYYYMMDD.md and /tmp/dualdraft-lang-accuracy.json
  */
 import { writeFileSync, mkdirSync } from 'node:fs'
-import { hasPhraseLoop, looksLikeAmountMagnitudeDrift, looksLikeCurrencyUnitDrift, looksLikePriorNoticeFlip } from '../functions/api/translate.ts'
+import { hasPhraseLoop, looksLikeAmountMagnitudeDrift, looksLikeCurrencyUnitDrift, looksLikePriorNoticeFlip } from '../../functions/api/translate.ts'
 
 const BASE = process.argv[2] ?? 'https://dualdraft.pages.dev'
 const LANGS = ['kr', 'en', 'ru', 'jp'] as const

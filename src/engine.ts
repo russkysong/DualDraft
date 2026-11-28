@@ -664,7 +664,14 @@ async function callProxy(
     if (code === 'service_capacity' || code === 'workers_ai_quota' || code === 'deepl_quota' || code === 'deepl_unavailable') {
       throw new TranslationServiceError('service_capacity', message)
     }
-    if (code === 'all_engines_failed' || code === 'engine_degraded' || res.status >= 500) {
+    // Not retried: the server already paid for every row in the batch before
+    // rejecting it, and a seeded, temperature-0 retry usually lands on the same
+    // floor rows, so a retry re-bills the whole batch for nothing. Completed
+    // rows are kept; Resume sends only the unfinished ones.
+    if (code === 'engine_degraded') {
+      throw new TranslationServiceError('engine_unavailable', message)
+    }
+    if (code === 'all_engines_failed' || res.status >= 500) {
       throw retryable(new Error('The translation engine had a hiccup. Retrying…'), 'engine_unavailable')
     }
     throw new Error(`Translation request failed: ${message}`)

@@ -8,8 +8,8 @@
  */
 import { readFile, writeFile } from 'node:fs/promises'
 import JSZip from 'jszip'
-import { extractParagraphs, paragraphsToBlocks } from '../src/document-extract'
-import { buildBilingualDoc } from '../src/bilingual'
+import { extractParagraphs, paragraphsToBlocks } from '../../src/document-extract'
+import { buildBilingualDoc } from '../../src/bilingual'
 
 const DIR = '~/test2'
 const KO_FILE = `${DIR}/초기투자액셀러레이터협회_SAFE 투자계약서 표준양식_20260120_DLG.docx`

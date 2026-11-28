@@ -403,6 +403,32 @@ test('persistent 502 is engine_unavailable, not an offline pause', async () => {
   }
 })
 
+test('engine_degraded is sent once, not retried', async () => {
+  const oldFetch = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = (async () => {
+    calls++
+    return new Response(JSON.stringify({ error: { code: 'engine_degraded', message: 'The emergency translation model was needed too often. Try again later.' } }), {
+      status: 503,
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+  try {
+    await assert.rejects(
+      translateParagraphs(['hello'], { pair: { source: 'en', target: 'kr' } }),
+      (error: unknown) => {
+        assert.ok(error instanceof TranslationServiceError)
+        assert.equal(error.reason, 'engine_unavailable')
+        assert.match(error.message, /needed too often/)
+        return true
+      },
+    )
+    assert.equal(calls, 1)
+  } finally {
+    globalThis.fetch = oldFetch
+  }
+})
+
 test('quality metadata reaches the engine callback', async () => {
   const oldFetch = globalThis.fetch
   const quality: EngineQuality = {

@@ -8,7 +8,7 @@ import unittest
 
 
 LAUNCHER = Path(__file__).resolve().parents[2] / "packaging/private-experimental-en-kr-beta/DualDraft-Experimental-EN-KR.sh"
-PACKAGER = LAUNCHER.parents[2] / "scripts/package-private-experimental-en-kr-beta.sh"
+PACKAGER = LAUNCHER.parents[2] / "scripts/devtools/package-private-experimental-en-kr-beta.sh"
 MODEL = "opus-mt-tc-big-en-ko-ft-tokv3-data-v3-clean-plain-int8"
 
 
@@ -128,8 +128,8 @@ exit 0''')
 
     def test_packager_preserves_prior_zip_and_original_html(self):
         repo = self.root / "repo"
-        (repo / "scripts").mkdir(parents=True)
-        script = repo / "scripts/package-private-experimental-en-kr-beta.sh"
+        (repo / "scripts/devtools").mkdir(parents=True)
+        script = repo / "scripts/devtools/package-private-experimental-en-kr-beta.sh"
         shutil.copyfile(PACKAGER, script)
         shutil.copytree(LAUNCHER.parent, repo / "packaging/private-experimental-en-kr-beta")
         (repo / "engine/nmt").mkdir(parents=True)
