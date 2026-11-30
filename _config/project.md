@@ -26,9 +26,10 @@ changes. Other files point here; do not duplicate these facts elsewhere.
 |-------|-------|
 | App URL | https://dualdraft.pages.dev/app/ |
 | Hosting | Cloudflare Pages |
-| API | `functions/api/translate.ts` (DeepL + fallback) |
+| API | `functions/api/translate.ts` (public: Workers AI Gemma → Mistral → m2m100; owner-unlocked DeepL only) |
 
 ## Privacy
 
 - Documents pass through the translation proxy and are never stored or logged.
-- No telemetry, no accounts, no user API keys.
+- No accounts, no user API keys. Landing may use Cloudflare Web Analytics for page views only (not document text).
+- Free Hosted capacity is shared Workers AI daily allowance; Preview sample is the preferred first try.

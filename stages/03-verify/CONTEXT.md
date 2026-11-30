@@ -19,7 +19,7 @@ Confirm the implementation meets the plan's acceptance criteria.
 3. Manual smoke / **QA test** as needed (dev server, sample doc). Note steps taken.
    When the user asks for a QA test, load `_config/qa-size-tiers.md` and pick
    fixtures that match Free Hosted vs DeepL unlock vs Local caps.
-   UI in a real browser: Cursor browser MCP, or `node scripts/preview-layout-proof.mjs`.
+   UI in a real browser: Cursor browser MCP, or `node scripts/devtools/preview-layout-proof.mjs`.
    Never exec `/Applications/Chromium.app/Contents/MacOS/Chromium`, never
    Playwright `executablePath` of the user’s Chromium.app, never `killall Chromium`.
 4. Mark each acceptance criterion PASS or FAIL.
