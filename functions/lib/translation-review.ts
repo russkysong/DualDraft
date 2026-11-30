@@ -38,6 +38,9 @@ function preservesNumber(value: string, source: string, output: string, target: 
   const word = n < 20 ? SMALL_NUMBERS[n]! : `${TENS[Math.floor(n / 10)]}${n % 10 ? `[ -]${SMALL_NUMBERS[n % 10]}` : ''}`
   const ordinal = n < 20 ? (ORDINALS[n] ?? `${word}th`) : n % 10 ? `${TENS[Math.floor(n / 10)]}[ -]${ORDINALS[n % 10]}` : TENS_ORDINALS[Math.floor(n / 10)]
   if (new RegExp(`\\b(?:${word}|${ordinal})\\b`, 'i').test(output)) return true
+  // "1일당 0.1%" is "0.1% per day": the 1 of a per-unit rate has no English digit.
+  if (n === 1 && /(?<![\d.])1\s*(?:일|개월|달|년|주|회|시간|인|명|건)\s*당/.test(source)
+    && /\b(?:per|each|every|a|an)\s+(?:(?:calendar|business)\s+)?(?:day|month|year|week|time|occasion|hour|person|case)\b|\b(?:daily|monthly|annually|yearly|weekly|hourly)\b|\bper\s+(?:diem|annum|capita)\b/i.test(output)) return true
   return n >= 1 && n <= 12 && new RegExp(`(?<!\\d)${value}\\s*월`).test(source)
     && new RegExp(`\\b${MONTHS[n - 1]}\\b`, 'i').test(output)
 }
