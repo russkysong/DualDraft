@@ -399,7 +399,9 @@ test('a long paragraph whose primary answers at 1.5x the short-text hedge starts
   const saved = { ...HEDGE_AFTER }
   Object.assign(HEDGE_AFTER, { ms: 30, perByteMs: 0.5 })
   const calls: string[] = []
-  const text = 'The Supplier shall deliver the goods. '.repeat(4).trim()
+  // Distinct sentences: a repeated one trips the public stub's phrase-loop
+  // check, and this test is about hedge timing, not the rule pack.
+  const text = 'The Supplier shall deliver the goods. The Buyer shall pay the price. The Agent shall keep records. The Seller shall issue invoices.'
   try {
     const response = await onRequestPost({
       request: new Request('https://dualdraft.test/api/translate', {
@@ -410,7 +412,7 @@ test('a long paragraph whose primary answers at 1.5x the short-text hedge starts
       env: { AI: { async run(model: string) {
         calls.push(model)
         await new Promise((resolve) => setTimeout(resolve, 45))
-        return { choices: [{ message: { content: '공급자는 물품을 인도한다. '.repeat(4).trim() }, finish_reason: 'stop' }] }
+        return { choices: [{ message: { content: '공급자는 물품을 인도한다. 구매자는 대금을 지급한다. 대리인은 기록을 보관한다. 판매자는 청구서를 발행한다.' }, finish_reason: 'stop' }] }
       } } },
     } as never)
     assert.equal(response.status, 200)
