@@ -625,3 +625,29 @@ test('DeepL failure preserves its pause message without switching provider or re
     assert.equal(calls, 1)
   } finally { globalThis.fetch = oldFetch }
 })
+
+test('translation_rejected is sent once and shows the server message', async () => {
+  const oldFetch = globalThis.fetch
+  let calls = 0
+  globalThis.fetch = (async () => {
+    calls++
+    return new Response(
+      JSON.stringify({ error: { code: 'translation_rejected', message: 'No draft of this passage passed the accuracy checks.' } }),
+      { status: 502, headers: { 'content-type': 'application/json' } },
+    )
+  }) as typeof fetch
+  try {
+    await assert.rejects(
+      translateParagraphs(['hello'], { pair: { source: 'en', target: 'kr' } }),
+      (error: unknown) => {
+        assert.ok(error instanceof TranslationServiceError)
+        assert.equal(error.reason, 'engine_unavailable')
+        assert.match(error.message, /accuracy checks/)
+        return true
+      },
+    )
+    assert.equal(calls, 1)
+  } finally {
+    globalThis.fetch = oldFetch
+  }
+})

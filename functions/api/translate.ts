@@ -484,6 +484,17 @@ function respondAfterWorkersAiFailure(
       'The emergency translation model was needed too often. Try again later.',
     )
   }
+  // 502 so an older cached app still treats this as a failed request.
+  if (ai.reason === 'translation_rejected') {
+    return json(502, {
+      error: {
+        code: 'translation_rejected',
+        message:
+          'No draft of this passage passed the accuracy checks (a number, name or term went missing), so none was used. Completed rows are kept; translate this passage by hand or split it into shorter paragraphs.',
+        workersAi: { reason: ai.reason, detail: ai.detail ?? null },
+      },
+    })
+  }
   return json(502, {
     error: {
       code: ai.reason === 'quota_exhausted' ? 'workers_ai_quota' : 'all_engines_failed',
@@ -540,7 +551,7 @@ interface EngineQuality {
 
 type AiResult =
   | { ok: true; translations: string[]; quality: EngineQuality }
-  | { ok: false; reason: 'all_engines_failed' | 'engine_degraded' | 'quota_exhausted'; detail?: string }
+  | { ok: false; reason: 'all_engines_failed' | 'translation_rejected' | 'engine_degraded' | 'quota_exhausted'; detail?: string }
 
 function emptyEngineQuality(): EngineQuality {
   return {
@@ -645,7 +656,19 @@ async function callWorkersAI(
 ): Promise<AiResult> {
   if (!ai) return { ok: false, reason: 'all_engines_failed', detail: 'ai_binding_missing' }
   lastWorkersAiDetail = undefined
-  const boundAi = ai
+  // Every model call that errored, timed out or is still running. When the
+  // ladder fails with none, each model did answer and the checks rejected
+  // every draft: retrying the same seeded prompts would only bill again.
+  let unanswered = 0
+  const boundAi: AiBinding = {
+    run(model, input) {
+      unanswered++
+      return ai.run(model, input).then((result) => {
+        unanswered--
+        return result
+      })
+    },
+  }
   const out = new Array<string>(texts.length)
   const quality = emptyEngineQuality()
   let next = 0
@@ -748,7 +771,11 @@ async function callWorkersAI(
   }
   const successes = quality.routes.primary + quality.routes.secondary + quality.routes.floor
   if (successes === 0 && texts.some((text) => text.trim())) {
-    return { ok: false, reason: 'all_engines_failed', detail: lastDetail ?? lastWorkersAiDetail ?? 'ladder_empty' }
+    return {
+      ok: false,
+      reason: unanswered === 0 ? 'translation_rejected' : 'all_engines_failed',
+      detail: lastDetail ?? lastWorkersAiDetail ?? 'ladder_empty',
+    }
   }
   const nonEmpty = texts.filter((text) => text.trim()).length
   const maxFloor = Math.max(1, Math.floor(nonEmpty * 0.25))

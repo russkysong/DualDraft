@@ -60,3 +60,28 @@ test('the real daily limit still stops with workers_ai_quota', async () => {
   const body = (await response.json()) as { error: { code: string } }
   assert.equal(body.error.code, 'workers_ai_quota')
 })
+
+test('drafts that every check rejects are translation_rejected, not an outage', async () => {
+  const calls: string[] = []
+  const response = await onRequestPost({
+    request: new Request('https://dualdraft.test/api/translate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.84' },
+      body: JSON.stringify({ texts: ['Pay 904217 within 30 days.'], source: 'en', target: 'ru' }),
+    }),
+    env: {
+      AI: {
+        run: async (model: string) => {
+          calls.push(model)
+          // Every model answers, but every draft drops the reference number.
+          return { choices: [{ message: { content: 'Оплатить в течение 30 дней.' }, finish_reason: 'stop' }], translated_text: 'Оплатить в течение 30 дней.' }
+        },
+      },
+    },
+  } as never)
+  assert.equal(response.status, 502)
+  const body = (await response.json()) as { error: { code: string; message: string } }
+  assert.equal(body.error.code, 'translation_rejected')
+  assert.doesNotMatch(body.error.message, /unavailable/)
+  assert.ok(calls.length >= 2, 'the ladder still tried more than one model')
+})
