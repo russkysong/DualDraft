@@ -55,7 +55,7 @@ One-line role for each production file. Agents use this to find edit targets.
 | `setup.sh` | `exec node` wrapper so `bash engine/setup.sh` still works |
 | `nmt/` | Agenda A EN→KR CTranslate2 scaffold (`serve.py` stdin/stdout; not wired yet) |
 | `README.md` | Setup |
-| `AGENTS.md` / `AGENTS.private.md` | Public slim entry; private owner layer (gitignored) |
+| `AGENTS.private.md` | Private owner layer (gitignored, local only) |
 
 ## Site
 
@@ -89,4 +89,4 @@ One-line role for each production file. Agents use this to find edit targets.
 | `scripts/devtools/preview-layout-proof.mjs` | Headless preview layout assertions |
 | `commands/` | Slash commands for dev workspace + AI agent kit pointer |
 | `.cursor-plugin/` | Cursor plugin manifest (pre-release) |
-| `.cursor/skills/dualdraft-translator/` | Path 2 translator skill (Cursor) |
+| `skills/dualdraft-translator/` | Path 2 translator skill (Cursor plugin) |

@@ -22,7 +22,7 @@ Do not give chat users maintainer `skills/` or `npm run check` workflows.
 
 | Layer | Path | When to load |
 |-------|------|--------------|
-| L0 | `AGENTS.private.md` if present, else `AGENTS.md` | Always (repo entry) |
+| L0 | `AGENTS.private.md` if present, else `CONTEXT.md` | Always (repo entry) |
 | L1 | `CONTEXT.private.md` if present, else `CONTEXT.md` / `docs/agent-workspace.md` | Pick task type → stage |
 | L3 | `shared/`, `_config/`, `skills/` | Per task / stage Inputs |
 | L4 | `stages/*/output/` | Prior stage handoffs |

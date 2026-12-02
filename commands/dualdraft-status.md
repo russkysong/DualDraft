@@ -17,4 +17,4 @@ Pipeline Status: dualdraft
 Mark each stage **COMPLETE** when `output/` has files other than `.gitkeep`.
 List filenames per stage. Otherwise mark **EMPTY**.
 
-See `AGENTS.md` trigger **`status`** for the same behavior.
+Owner checkouts: the private layer's **`status`** trigger does the same.

@@ -47,7 +47,7 @@ ChatGPT, Cursor, or another AI agent.**
 | Product | How to load this kit |
 |---------|----------------------|
 | **ChatGPT** | Custom GPT or Project instructions + uploaded files (where supported) |
-| **Cursor** | In this repo: `.cursor/skills/dualdraft-translator/` auto-loads. Elsewhere: copy that folder to `~/.cursor/skills/dualdraft-translator/`. For code use Path 3 instead |
+| **Cursor** | In this repo: `skills/dualdraft-translator/` loads with the DualDraft plugin. Otherwise: copy that folder to `~/.cursor/skills/dualdraft-translator/`. For code use Path 3 instead |
 | **Other** | Paste `INSTRUCTIONS.md` + upload `knowledge/` wherever the product allows |
 
 Kit content is **tool-agnostic**.

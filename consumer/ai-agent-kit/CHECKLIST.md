@@ -27,7 +27,7 @@ create-screen before full instructions.
 
 ## Cursor (this repo)
 
-- [ ] `.cursor/skills/dualdraft-translator/` is present (auto-loads for translation/review)
+- [ ] `skills/dualdraft-translator/` is present (loaded by the DualDraft Cursor plugin for translation/review)
 - [ ] Same four tests as section C
 
 Full guide: [`docs/ai-agent-kit.md`](../../docs/ai-agent-kit.md)

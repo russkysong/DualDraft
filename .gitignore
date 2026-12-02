@@ -113,3 +113,16 @@ scripts/devtools/merge-safe-bilingual.py
 /program.private.md
 /program.md
 /mydocs/
+
+# Personal agent files (never in the public repo)
+/AGENTS.md
+**/AGENTS.md
+CLAUDE.md
+**/CLAUDE.md
+CLAUDE.local.md
+.cursor/
+
+# Local secrets
+.env
+.env.*
+!.env.example

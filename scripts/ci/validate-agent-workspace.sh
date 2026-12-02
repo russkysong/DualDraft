@@ -15,12 +15,9 @@ check() {
 }
 
 echo "=== Maintainer skills ==="
-for s in dualdraft-workspace dualdraft-format dualdraft-engine dualdraft-ship; do
+for s in dualdraft-workspace dualdraft-format dualdraft-engine dualdraft-ship dualdraft-translator; do
   check "skills/$s/SKILL.md"
 done
-
-echo "=== Cursor Path 2 skill ==="
-check ".cursor/skills/dualdraft-translator/SKILL.md"
 
 echo "=== AI agent kit ==="
 check consumer/ai-agent-kit/INSTRUCTIONS.md
@@ -36,18 +33,17 @@ for f in choose-your-path ai-agent-kit agent-workspace agent-test-scenarios; do
 done
 
 echo "=== Layer 0 ==="
-check AGENTS.md
 check CONTEXT.md
 if [[ -f AGENTS.private.md ]]; then
   echo "OK  AGENTS.private.md (owner local)"
 else
   echo "NOTE  AGENTS.private.md absent (fine for public clones)"
 fi
-if [[ -e CLAUDE.md ]] || [[ -e .claude-plugin ]]; then
-  echo "FAIL  Claude leftovers present (CLAUDE.md or .claude-plugin/)"
+if [[ -n "$(git ls-files ':(glob)**/AGENTS.md' ':(glob)**/CLAUDE.md' .claude-plugin .cursor)" ]]; then
+  echo "FAIL  personal agent files are tracked (AGENTS.md, CLAUDE.md, .claude-plugin/ or .cursor/)"
   FAIL=1
 else
-  echo "OK  no CLAUDE.md / .claude-plugin"
+  echo "OK  no personal agent files tracked"
 fi
 
 echo "=== Plugin manifests ==="

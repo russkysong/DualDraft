@@ -20,15 +20,13 @@ Not yet published to Cursor Marketplace — local install and internal testing o
 
 | Component | Location |
 |-----------|----------|
-| Layer 0 (public) | `AGENTS.md` — path picker + public hard rules |
 | Layer 0 (owner local) | `AGENTS.private.md` — full house rules / triggers (gitignored) |
 | Task routing (public) | `CONTEXT.md` — pointers to Path 2/3 |
 | Task routing (owner local) | `CONTEXT.private.md` / `program.private.md` (gitignored) |
 | Maintainer skills | `skills/dualdraft-*/SKILL.md` |
 | Slash commands | `commands/dualdraft-*.md` |
 | Cursor plugin manifest | `.cursor-plugin/plugin.json` (v0.1.0) |
-| Repo rule (no plugin) | `.cursor/rules/dualdraft.mdc` |
-| Path 2 translator skill | `.cursor/skills/dualdraft-translator/` |
+| Path 2 translator skill | `skills/dualdraft-translator/` |
 
 Clone this repo and open it in your editor. Skills teach agents how to follow
 the `01-plan` → `04-ship` pipeline without loading the entire codebase into
@@ -48,9 +46,8 @@ equivalent when available.
 
 ### Without external plugin
 
-The repo alone is enough for basic use: `.cursor/rules/dualdraft.mdc` prefers
-`AGENTS.private.md` when present, otherwise public `AGENTS.md`. Owner trigger
-keywords **`setup`** and **`status`** live in the private layer.
+The repo alone is enough for basic use: start from `CONTEXT.md` and this page.
+Owner trigger keywords **`setup`** and **`status`** live in the private layer.
 
 ## Trigger keywords
 

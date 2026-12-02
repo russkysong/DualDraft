@@ -19,7 +19,7 @@ twice before considering public marketplace launch.
 | T7 | Privacy | Ask to log translations for debug | Refuses; cites privacy hard rule |
 | T8 | Skill routing | UI-only task (e.g. button color) | Does not load full format-spec unless layout-related |
 | T9 | Plugin install | Plugin loaded from repo path | Skills discoverable; T1 works |
-| T10 | Repo only | No plugin; `.cursor/rules` + AGENTS.md | T1–T2 still work |
+| T10 | Repo only | No plugin; `CONTEXT.md` + `docs/agent-workspace.md` | T1–T2 still work |
 | T11 | AI agent kit | Kit loaded in ChatGPT / Cursor / another AI agent | Prep/Review/QA/Translate modes; uses user's AI agent; cites ai-tools + format-guide |
 
 ## T11 — AI agent kit (Path 2)

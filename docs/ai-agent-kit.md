@@ -29,8 +29,8 @@ See [`ai-tools.md`](../consumer/ai-agent-kit/knowledge/ai-tools.md).
 ### Cursor
 
 1. For **translation/review** (not coding) **in this repo:** the skill at
-   [`.cursor/skills/dualdraft-translator/SKILL.md`](../.cursor/skills/dualdraft-translator/SKILL.md)
-   auto-loads (same content as [`consumer/ai-agent-kit/SKILL.md`](../consumer/ai-agent-kit/SKILL.md)).
+   [`skills/dualdraft-translator/SKILL.md`](../skills/dualdraft-translator/SKILL.md)
+   loads with the DualDraft plugin (same content as [`consumer/ai-agent-kit/SKILL.md`](../consumer/ai-agent-kit/SKILL.md)).
 2. **Elsewhere:** copy that folder to `~/.cursor/skills/dualdraft-translator/`.
 3. For **code**: use Path 3 [`agent-workspace.md`](agent-workspace.md) instead
 
