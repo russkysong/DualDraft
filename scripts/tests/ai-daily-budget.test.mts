@@ -4,6 +4,7 @@ import {
   DEFAULT_AI_DAILY_NEURON_BUDGET,
   aiBudgetClock,
   aiBudgetKvKey,
+  aiBudgetWriteRetry,
   dailyNeuronBudget,
   estimateCallNeurons,
   estimateRequestNeurons,
@@ -181,4 +182,88 @@ test('the counter rises to real usage when the estimate was low', async () => {
   const real = ai.calls.reduce((n, model) => n + estimateCallNeurons(model, 200_000, 100_000), 0)
   assert.ok(real > estimate, `test needs real (${real}) above the estimate (${estimate})`)
   assert.equal(await kv.get(aiBudgetKvKey(FIXED_NOW)), String(real))
+})
+
+function countingKv(initial: Record<string, string> = {}, failPuts = 0) {
+  const kv = memoryKv(initial)
+  const budgetPuts: string[] = []
+  let failures = failPuts
+  return {
+    kv: {
+      ...kv,
+      async put(key: string, value: string, opts?: { expirationTtl?: number }) {
+        if (key.startsWith('ai-neurons:')) {
+          if (failures > 0) {
+            failures--
+            throw new Error('KV PUT failed: 429 Too Many Requests')
+          }
+          budgetPuts.push(value)
+        }
+        return kv.put(key, value, opts)
+      },
+    },
+    budgetPuts,
+  }
+}
+
+test('each AI request writes the daily counter once, with its real cost', async () => {
+  const { kv, budgetPuts } = countingKv()
+  const ai = usageAi(10, 5)
+  const response = await withClock(FIXED_NOW, () =>
+    onRequestPost({ request: translateRequest('203.0.113.209'), env: { AI: ai.AI, RATE_LIMIT: kv } } as never),
+  )
+  assert.equal(response.status, 200)
+  const real = ai.calls.reduce((n, model) => n + estimateCallNeurons(model, 10, 5), 0)
+  assert.deepEqual(budgetPuts, [String(real)])
+})
+
+test('a refused counter write is retried once', async () => {
+  const savedWait = aiBudgetWriteRetry.ms
+  aiBudgetWriteRetry.ms = 0
+  try {
+    const { kv, budgetPuts } = countingKv({}, 1)
+    const ai = usageAi(10, 5)
+    const response = await withClock(FIXED_NOW, () =>
+      onRequestPost({ request: translateRequest('203.0.113.210'), env: { AI: ai.AI, RATE_LIMIT: kv } } as never),
+    )
+    assert.equal(response.status, 200)
+    const real = ai.calls.reduce((n, model) => n + estimateCallNeurons(model, 10, 5), 0)
+    assert.deepEqual(budgetPuts, [String(real)])
+    assert.equal(await kv.get(aiBudgetKvKey(FIXED_NOW)), String(real))
+  } finally {
+    aiBudgetWriteRetry.ms = savedWait
+  }
+})
+
+test('a refused request writes nothing to the daily counter', async () => {
+  const { kv, budgetPuts } = countingKv({ [aiBudgetKvKey(FIXED_NOW)]: String(DEFAULT_AI_DAILY_NEURON_BUDGET) })
+  const ai = usageAi(10, 5)
+  const response = await withClock(FIXED_NOW, () =>
+    onRequestPost({ request: translateRequest('203.0.113.211'), env: { AI: ai.AI, RATE_LIMIT: kv } } as never),
+  )
+  assert.equal(response.status, 503)
+  assert.deepEqual(budgetPuts, [])
+  assert.deepEqual(ai.calls, [])
+})
+
+test('requests running at once in one isolate cannot together pass the budget', async () => {
+  const kv = memoryKv()
+  const estimate = estimateRequestNeurons(['The Order Form governs.'], 'en', 'ru')
+  let release!: () => void
+  const gate = new Promise<void>((resolve) => { release = resolve })
+  const AI = {
+    async run() {
+      await gate
+      return { choices: [{ message: { content: 'Форма заказа действует.' }, finish_reason: 'stop' }], usage: { prompt_tokens: 10, completion_tokens: 5 } }
+    },
+  }
+  const env = { AI, RATE_LIMIT: kv, AI_DAILY_NEURON_BUDGET: String(estimate + 1) }
+  await withClock(FIXED_NOW, async () => {
+    const first = onRequestPost({ request: translateRequest('203.0.113.212'), env } as never)
+    await new Promise((resolve) => setTimeout(resolve, 10))
+    const second = await onRequestPost({ request: translateRequest('203.0.113.213'), env } as never)
+    assert.equal(second.status, 503)
+    release()
+    assert.equal((await first).status, 200)
+  })
 })

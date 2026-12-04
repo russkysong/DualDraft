@@ -567,48 +567,70 @@ function aiBudgetUnavailable(): Response {
   )
 }
 
+/** Estimates held by requests still running in this isolate, by day key. */
 const aiBudgetReservations = new Map<string, number>()
 
+/** Wait before the one retry of a refused counter write. Workers KV allows
+ * about one write per second to the same key. Mutable so tests skip the wait. */
+export const aiBudgetWriteRetry = { ms: 1100 }
+
+function releaseAiReservation(key: string, reserved: number): void {
+  const next = (aiBudgetReservations.get(key) ?? 0) - reserved
+  if (next > 0) aiBudgetReservations.set(key, next)
+  else aiBudgetReservations.delete(key)
+}
+
+/** Admit a request against the daily budget with a KV read only. The estimate
+ * is held in memory (not written to KV) until the request settles, so each AI
+ * request writes the day's counter once, with its real cost. */
 async function admitAiBudget(
   env: Env,
   estimate: number,
   now = aiBudgetClock.now(),
-): Promise<{ ok: true; reserved: number } | { ok: false; response: Response }> {
+): Promise<{ ok: true; key: string; reserved: number } | { ok: false; response: Response }> {
   if (!env.RATE_LIMIT) return { ok: false, response: aiBudgetUnavailable() }
   const budget = dailyNeuronBudget(env)
   const key = aiBudgetKvKey(now)
-  const pending = aiBudgetReservations.get(key) ?? 0
   const reserve = Math.max(0, estimate)
+  const pending = aiBudgetReservations.get(key) ?? 0
   if (pending >= budget) return { ok: false, response: aiBudgetExhausted(now) }
   aiBudgetReservations.set(key, pending + reserve)
+  let current: number
   try {
-    const current = Number.parseInt((await env.RATE_LIMIT.get(key)) ?? '0', 10) || 0
-    if (current + pending >= budget || current + pending + reserve > budget) return { ok: false, response: aiBudgetExhausted(now) }
-    if (reserve > 0) {
-      await env.RATE_LIMIT.put(key, String(current + pending + reserve), { expirationTtl: AI_BUDGET_TTL_SECONDS })
-    }
+    current = Number.parseInt((await env.RATE_LIMIT.get(key)) ?? '0', 10) || 0
   } catch {
+    releaseAiReservation(key, reserve)
     return { ok: false, response: aiBudgetUnavailable() }
-  } finally {
-    const next = (aiBudgetReservations.get(key) ?? reserve) - reserve
-    if (next > 0) aiBudgetReservations.set(key, next)
-    else aiBudgetReservations.delete(key)
   }
-  return { ok: true, reserved: reserve }
+  const held = aiBudgetReservations.get(key) ?? reserve
+  if (current + held - reserve >= budget || current + held > budget) {
+    releaseAiReservation(key, reserve)
+    return { ok: false, response: aiBudgetExhausted(now) }
+  }
+  return { ok: true, key, reserved: reserve }
 }
 
-/** Settle the reservation to what the request really used: the estimate is
- * deliberately high, so the counter usually comes back down here. */
-async function recordAiBudgetUsage(env: Env, reserved: number, actual: number, now = aiBudgetClock.now()): Promise<void> {
-  if (!env.RATE_LIMIT) return
-  const delta = Math.ceil(actual) - reserved
-  if (delta === 0) return
-  const key = aiBudgetKvKey(now)
+async function addToAiCounter(kv: KVNamespace, key: string, amount: number): Promise<void> {
+  const current = Number.parseInt((await kv.get(key)) ?? '0', 10) || 0
+  await kv.put(key, String(current + amount), { expirationTtl: AI_BUDGET_TTL_SECONDS })
+}
+
+/** Release the in-memory hold and add the request's real cost to the day's
+ * counter: one KV write, none when no AI call ran. */
+async function recordAiBudgetUsage(env: Env, key: string, reserved: number, actual: number): Promise<void> {
+  releaseAiReservation(key, reserved)
+  const used = Math.ceil(actual)
+  if (!env.RATE_LIMIT || used <= 0) return
   try {
-    const current = Number.parseInt((await env.RATE_LIMIT.get(key)) ?? '0', 10) || 0
-    await env.RATE_LIMIT.put(key, String(Math.max(0, current + delta)), { expirationTtl: AI_BUDGET_TTL_SECONDS })
+    await addToAiCounter(env.RATE_LIMIT, key, used)
   } catch {
-    // The request already finished; this correction is dropped, not retried.
+    // Most likely the per-key write rate: wait it out and try once more.
+    try {
+      await new Promise((resolve) => setTimeout(resolve, aiBudgetWriteRetry.ms))
+      await addToAiCounter(env.RATE_LIMIT, key, used)
+    } catch {
+      // The request already finished; this usage goes uncounted.
+    }
   }
 }
 
@@ -699,7 +721,7 @@ export const onRequestPost: PagesFunction<Env> = async ({ request, env }) => {
     if (ai.ok) return json(200, { translations: ai.translations, engine: 'workers-ai', quality: ai.quality })
     return respondAfterWorkersAiFailure(ai)
   } finally {
-    await recordAiBudgetUsage(env, admission.reserved, usedNeurons)
+    await recordAiBudgetUsage(env, admission.key, admission.reserved, usedNeurons)
   }
 }
 
