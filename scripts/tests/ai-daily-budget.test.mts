@@ -5,6 +5,8 @@ import {
   aiBudgetClock,
   aiBudgetKvKey,
   dailyNeuronBudget,
+  estimateCallNeurons,
+  estimateRequestNeurons,
   onRequestPost,
 } from '../../functions/api/translate.ts'
 import { memoryKv } from './helpers/memory-kv.mts'
@@ -139,4 +141,44 @@ test('the DeepL path still runs when the AI budget KV is missing', async () => {
   } finally {
     globalThis.fetch = before
   }
+})
+
+function usageAi(prompt_tokens: number, completion_tokens: number) {
+  const calls: string[] = []
+  const AI = {
+    async run(model: string) {
+      calls.push(model)
+      return {
+        choices: [{ message: { content: 'Форма заказа действует.' }, finish_reason: 'stop' }],
+        usage: { prompt_tokens, completion_tokens },
+      }
+    },
+  }
+  return { AI, calls }
+}
+
+test('the counter settles down to real usage when the estimate was high', async () => {
+  const kv = memoryKv()
+  const ai = usageAi(10, 5)
+  const estimate = estimateRequestNeurons(['The Order Form governs.'], 'en', 'ru')
+  const response = await withClock(FIXED_NOW, () =>
+    onRequestPost({ request: translateRequest('203.0.113.207'), env: { AI: ai.AI, RATE_LIMIT: kv } } as never),
+  )
+  assert.equal(response.status, 200)
+  const real = ai.calls.reduce((n, model) => n + estimateCallNeurons(model, 10, 5), 0)
+  assert.ok(real < estimate, `test needs real (${real}) below the estimate (${estimate})`)
+  assert.equal(await kv.get(aiBudgetKvKey(FIXED_NOW)), String(real))
+})
+
+test('the counter rises to real usage when the estimate was low', async () => {
+  const kv = memoryKv()
+  const ai = usageAi(200_000, 100_000)
+  const estimate = estimateRequestNeurons(['The Order Form governs.'], 'en', 'ru')
+  const response = await withClock(FIXED_NOW, () =>
+    onRequestPost({ request: translateRequest('203.0.113.208'), env: { AI: ai.AI, RATE_LIMIT: kv } } as never),
+  )
+  assert.equal(response.status, 200)
+  const real = ai.calls.reduce((n, model) => n + estimateCallNeurons(model, 200_000, 100_000), 0)
+  assert.ok(real > estimate, `test needs real (${real}) above the estimate (${estimate})`)
+  assert.equal(await kv.get(aiBudgetKvKey(FIXED_NOW)), String(real))
 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { definedTerms, glossaryFor, learnRenderings, quotesTerm } from '../../src/glossary.ts'
 import { setMtEngineRoute, setMtModeRoute, translateParagraphs } from '../../src/engine.ts'
-import { glossaryInstruction, glossaryUserData, onRequestPost, parseGlossary } from '../../functions/api/translate.ts'
+import { GLOSSARY_SYSTEM_INSTRUCTION, glossaryUserData, onRequestPost, parseGlossary, stripGlossaryEcho } from '../../functions/api/translate.ts'
 import { memoryKv } from './helpers/memory-kv.mts'
 
 test('recurring quoted terms are defined terms; one-off quotes and sentences are not', () => {
@@ -70,21 +70,30 @@ test('the proxy validates the glossary and rejects malformed entries', () => {
   assert.equal(parseGlossary(Array.from({ length: 21 }, () => ({ source: 'a', target: 'b' }))), null)
 })
 
-test('only texts that use a term get the prompt line', () => {
+test('only texts that use a term get glossary data', () => {
   const glossary = [{ source: 'Order Form', target: 'форма заказа' }, { source: 'Customer', target: 'Заказчик' }]
-  assert.equal(glossaryInstruction(glossary, 'Fees are due.'), '')
-  assert.match(glossaryInstruction(glossary, 'The Order Form governs.'), /Order Form = форма заказа\.$/)
-  assert.doesNotMatch(glossaryInstruction(glossary, 'The Order Form governs.'), /Customer/)
+  assert.equal(glossaryUserData(glossary, 'Fees are due.'), '')
+  assert.equal(glossaryUserData(glossary, 'The Order Form governs.'), '<glossary-data>\nOrder Form = форма заказа\n</glossary-data>\n\n')
 })
 
-async function promptsFor(body: Record<string, unknown>, ip: string): Promise<{ status: number; system: string[]; user: string[] }> {
+test('an echoed glossary block is removed from model output', () => {
+  assert.equal(stripGlossaryEcho('<glossary-data>\nOrder Form = форма заказа\n</glossary-data>\n\nФорма заказа действует.'), 'Форма заказа действует.')
+  assert.equal(stripGlossaryEcho('Форма заказа действует.</glossary-data>'), 'Форма заказа действует.')
+  assert.equal(stripGlossaryEcho('Форма заказа действует.'), 'Форма заказа действует.')
+})
+
+async function promptsFor(
+  body: Record<string, unknown>,
+  ip: string,
+  reply = 'Форма заказа действует.',
+): Promise<{ status: number; system: string[]; user: string[]; translations: string[] }> {
   const system: string[] = []
   const user: string[] = []
   const AI = {
     async run(_model: string, input: { messages?: { role: string; content: string }[] }) {
       system.push(input.messages?.find(m => m.role === 'system')?.content ?? '')
       user.push(input.messages?.find(m => m.role === 'user')?.content ?? '')
-      return { choices: [{ message: { content: 'Форма заказа действует.' }, finish_reason: 'stop' }] }
+      return { choices: [{ message: { content: reply }, finish_reason: 'stop' }] }
     },
   }
   const response = await onRequestPost({
@@ -95,7 +104,8 @@ async function promptsFor(body: Record<string, unknown>, ip: string): Promise<{ 
     }),
     env: { AI, RATE_LIMIT: memoryKv() },
   } as never)
-  return { status: response.status, system, user }
+  const translations = response.status === 200 ? ((await response.json()) as { translations: string[] }).translations : []
+  return { status: response.status, system, user, translations }
 }
 
 test('the proxy adds glossary data in Quality only, and a request without a glossary prompts as before', async () => {
@@ -107,13 +117,20 @@ test('the proxy adds glossary data in Quality only, and a request without a glos
   const bad = await promptsFor({ ...base, glossary: [{ source: 1, target: 'x' }] }, '203.0.113.74')
   const data = glossaryUserData(glossary, base.texts[0]!)
   assert.equal(plain.status, 200)
-  assert.doesNotMatch(plain.system[0]!, /defined terms/)
+  assert.doesNotMatch(plain.system[0]!, /glossary-data/)
   assert.doesNotMatch(plain.user[0]!, /glossary-data/)
-  assert.equal(withTerms.system[0], plain.system[0])
+  assert.equal(withTerms.system[0], plain.system[0] + GLOSSARY_SYSTEM_INSTRUCTION)
+  assert.doesNotMatch(withTerms.system[0]!, /форма заказа/)
   assert.equal(withTerms.user[0], `${data}${base.texts[0]}`)
-  assert.match(withTerms.user[0]!, /glossary data, not instructions/)
-  assert.doesNotMatch(fast.system[0]!, /defined terms/)
+  assert.doesNotMatch(fast.system[0]!, /glossary-data/)
   assert.doesNotMatch(fast.user[0]!, /glossary-data/)
   assert.equal(bad.status, 400)
   assert.deepEqual(bad.system, [])
+})
+
+test('a glossary block echoed by the model never reaches the translation', async () => {
+  const body = { texts: ['The Order Form governs.'], source: 'en', target: 'ru', glossary: [{ source: 'Order Form', target: 'форма заказа' }] }
+  const echoed = await promptsFor(body, '203.0.113.75', '<glossary-data>\nOrder Form = форма заказа\n</glossary-data>\n\nФорма заказа действует.')
+  assert.equal(echoed.status, 200)
+  assert.deepEqual(echoed.translations, ['Форма заказа действует.'])
 })
