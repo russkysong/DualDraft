@@ -25,8 +25,11 @@ compatibility_date = "2026-05-01"
 [ai]
 binding = "AI"
 
-# KV-backed request throttle for POST /api/translate. This does not store
-# document text, only short-lived per-window counters by public IP / owner.
+# KV-backed request throttle and daily Workers AI neuron counter for
+# POST /api/translate. This does not store document text, only short-lived
+# per-window counters by public IP / owner and a UTC-day neuron total.
+# Optional env var AI_DAILY_NEURON_BUDGET overrides the code default cap
+# (set it in the Pages dashboard, or locally in .dev.vars).
 [[kv_namespaces]]
 binding = "RATE_LIMIT"
 id = "6e885e74849a4e53a1816ff3e10da350"

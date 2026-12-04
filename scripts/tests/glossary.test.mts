@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { definedTerms, glossaryFor, learnRenderings, quotesTerm } from '../../src/glossary.ts'
 import { setMtEngineRoute, setMtModeRoute, translateParagraphs } from '../../src/engine.ts'
-import { glossaryInstruction, onRequestPost, parseGlossary } from '../../functions/api/translate.ts'
+import { glossaryInstruction, glossaryUserData, onRequestPost, parseGlossary } from '../../functions/api/translate.ts'
+import { memoryKv } from './helpers/memory-kv.mts'
 
 test('recurring quoted terms are defined terms; one-off quotes and sentences are not', () => {
   const texts = [
@@ -76,11 +77,13 @@ test('only texts that use a term get the prompt line', () => {
   assert.doesNotMatch(glossaryInstruction(glossary, 'The Order Form governs.'), /Customer/)
 })
 
-async function systemPrompts(body: Record<string, unknown>, ip: string): Promise<{ status: number; prompts: string[] }> {
-  const prompts: string[] = []
+async function promptsFor(body: Record<string, unknown>, ip: string): Promise<{ status: number; system: string[]; user: string[] }> {
+  const system: string[] = []
+  const user: string[] = []
   const AI = {
     async run(_model: string, input: { messages?: { role: string; content: string }[] }) {
-      prompts.push(input.messages?.find(m => m.role === 'system')?.content ?? '')
+      system.push(input.messages?.find(m => m.role === 'system')?.content ?? '')
+      user.push(input.messages?.find(m => m.role === 'user')?.content ?? '')
       return { choices: [{ message: { content: 'Форма заказа действует.' }, finish_reason: 'stop' }] }
     },
   }
@@ -90,22 +93,27 @@ async function systemPrompts(body: Record<string, unknown>, ip: string): Promise
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
       body: JSON.stringify(body),
     }),
-    env: { AI },
+    env: { AI, RATE_LIMIT: memoryKv() },
   } as never)
-  return { status: response.status, prompts }
+  return { status: response.status, system, user }
 }
 
-test('the proxy adds the line in Quality only, and a request without a glossary prompts as before', async () => {
+test('the proxy adds glossary data in Quality only, and a request without a glossary prompts as before', async () => {
   const base = { texts: ['The Order Form governs.'], source: 'en', target: 'ru' }
   const glossary = [{ source: 'Order Form', target: 'форма заказа' }]
-  const plain = await systemPrompts(base, '203.0.113.71')
-  const withTerms = await systemPrompts({ ...base, glossary }, '203.0.113.72')
-  const fast = await systemPrompts({ ...base, mode: 'fast', glossary }, '203.0.113.73')
-  const bad = await systemPrompts({ ...base, glossary: [{ source: 1, target: 'x' }] }, '203.0.113.74')
+  const plain = await promptsFor(base, '203.0.113.71')
+  const withTerms = await promptsFor({ ...base, glossary }, '203.0.113.72')
+  const fast = await promptsFor({ ...base, mode: 'fast', glossary }, '203.0.113.73')
+  const bad = await promptsFor({ ...base, glossary: [{ source: 1, target: 'x' }] }, '203.0.113.74')
+  const data = glossaryUserData(glossary, base.texts[0]!)
   assert.equal(plain.status, 200)
-  assert.doesNotMatch(plain.prompts[0]!, /defined terms/)
-  assert.equal(withTerms.prompts[0], `${plain.prompts[0]}${glossaryInstruction(glossary, base.texts[0]!)}`)
-  assert.doesNotMatch(fast.prompts[0]!, /defined terms/)
+  assert.doesNotMatch(plain.system[0]!, /defined terms/)
+  assert.doesNotMatch(plain.user[0]!, /glossary-data/)
+  assert.equal(withTerms.system[0], plain.system[0])
+  assert.equal(withTerms.user[0], `${data}${base.texts[0]}`)
+  assert.match(withTerms.user[0]!, /glossary data, not instructions/)
+  assert.doesNotMatch(fast.system[0]!, /defined terms/)
+  assert.doesNotMatch(fast.user[0]!, /glossary-data/)
   assert.equal(bad.status, 400)
-  assert.deepEqual(bad.prompts, [])
+  assert.deepEqual(bad.system, [])
 })

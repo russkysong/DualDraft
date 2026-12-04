@@ -7,3 +7,7 @@
 #                   the public Cloudflare AI path.
 DEEPL_API_KEY=
 DEEPL_UNLOCK=
+
+# Optional. Daily Workers AI neuron cap for the public /api/translate path,
+# counted on the UTC date. Unset uses the code default.
+# AI_DAILY_NEURON_BUDGET=2000
