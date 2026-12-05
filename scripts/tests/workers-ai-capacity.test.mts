@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { CAPACITY_RETRY_AFTER, isWorkersAiCapacityError, onRequestPost, PRIMARY_MODEL } from '../../functions/api/translate.ts'
+import { memoryKv } from './helpers/memory-kv.mts'
 
 const CAPACITY = '3040: Capacity temporarily exceeded, please try again.'
 const DAILY = '4006: You have used up your daily free allocation of 10,000 neurons'
@@ -12,7 +13,7 @@ function post(run: (model: string) => Promise<unknown>, ip: string) {
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
       body: JSON.stringify({ texts: ['The Order Form governs.'], source: 'en', target: 'ru' }),
     }),
-    env: { AI: { run } },
+    env: { AI: { run }, RATE_LIMIT: memoryKv() },
   } as never)
 }
 
@@ -77,6 +78,7 @@ test('drafts that every check rejects are translation_rejected, not an outage', 
           return { choices: [{ message: { content: 'Оплатить в течение 30 дней.' }, finish_reason: 'stop' }], translated_text: 'Оплатить в течение 30 дней.' }
         },
       },
+      RATE_LIMIT: memoryKv(),
     },
   } as never)
   assert.equal(response.status, 502)

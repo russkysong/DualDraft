@@ -148,8 +148,12 @@ preview unless `--branch main` is passed to `wrangler pages deploy`.
 After deploy, visit `/app/#unlock=<passphrase>` once in the browser that should
 use DeepL. Public browsers stay on Cloudflare AI.
 
-The proxy enforces per-request caps and a KV-backed request throttle. It stores
-only short-lived request counters, never document text. Cloudflare Pages does
+The proxy enforces per-request caps, a KV-backed request throttle, and a daily
+Workers AI neuron budget on the public `/api/translate` path (UTC day; the
+DeepL path is not counted). Both the throttle and the budget use the
+`RATE_LIMIT` KV namespace. They store only short-lived counters and a daily
+neuron total, never document text. Set `AI_DAILY_NEURON_BUDGET` in the Pages
+dashboard to override the default cap. Cloudflare Pages does
 not accept Workers `ratelimits` in `wrangler.toml`; for an additional zone-level
 guard, add a Cloudflare WAF/rate limiting rule outside this repo. That requires
 a custom domain on your own Cloudflare zone (WAF rules can't be attached to

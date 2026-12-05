@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { MAX_SENTENCE_UNITS_PER_REQUEST, onRequestPost, splitRescueUnits } from '../../functions/api/translate.ts'
+import { memoryKv } from './helpers/memory-kv.mts'
 
 /** A 27-line checkbox schedule with almost no sentence stops, shaped like the
  * Insurance Minimums cell of a professional-services agreement. Synthetic. */
@@ -54,6 +55,7 @@ test('a long checkbox list that fails whole is rescued piece by piece with its l
   const byLine = new Map([...SCHEDULE.split('\n')].map((l, i) => [l, SCHEDULE_KO.split('\n')[i]!]))
   const ko = (text: string, sep: string) => text.split('\n').map((l) => byLine.get(l) ?? '').join(sep)
   const env = {
+    RATE_LIMIT: memoryKv(),
     AI: {
       async run(model: string, input: { text?: string; messages?: { role: string; content: string }[] }) {
         const text = input.text ?? input.messages?.find((m) => m.role === 'user')?.content ?? ''

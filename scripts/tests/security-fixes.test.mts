@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { AI_ATTEMPT_MS, HEDGE_AFTER, hedgeAfterMs, PRIMARY_MODEL, SECONDARY_MODEL, attemptBudgetMs, onRequestPost, outputTokenCap, timingSafeEqual } from '../../functions/api/translate.ts'
+import { memoryKv } from './helpers/memory-kv.mts'
 import { extractDocxBlocks, extractHwpxParagraphs, type Run } from '../../src/document-extract.ts'
 import {
   MAX_IMPORT_FILES,
@@ -292,12 +293,12 @@ function sentencesRequest(count: number, ip: string) {
 
 test('one request cannot fan out into an AI call per sentence', async () => {
   const many = countingAi()
-  await onRequestPost({ request: sentencesRequest(1500, '203.0.113.21'), env: { AI: many.AI } } as never)
+  await onRequestPost({ request: sentencesRequest(1500, '203.0.113.21'), env: { AI: many.AI, RATE_LIMIT: memoryKv() } } as never)
   assert.ok(many.calls.llm + many.calls.floor <= 4, `AI calls: ${JSON.stringify(many.calls)}`)
 
   // A paragraph within the budget still gets the per-sentence ladder.
   const few = countingAi()
-  await onRequestPost({ request: sentencesRequest(10, '203.0.113.22'), env: { AI: few.AI } } as never)
+  await onRequestPost({ request: sentencesRequest(10, '203.0.113.22'), env: { AI: few.AI, RATE_LIMIT: memoryKv() } } as never)
   assert.ok(few.calls.floor >= 10, `AI calls: ${JSON.stringify(few.calls)}`)
 })
 
@@ -337,7 +338,7 @@ test('a primary that loops to its cap hands the paragraph to the secondary', asy
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.31' },
       body: JSON.stringify({ texts: ['Come here now.'], source: 'en', target: 'kr' }),
     }),
-    env: { AI },
+    env: { AI, RATE_LIMIT: memoryKv() },
   } as never)
   assert.equal(response.status, 200)
   const body = (await response.json()) as { translations: string[]; quality: { routes: Record<string, number> } }
@@ -377,7 +378,7 @@ async function hedgeRun(ai: { AI: unknown }, ip: string, mode?: 'fast') {
         headers: { 'content-type': 'application/json', 'cf-connecting-ip': ip },
         body: JSON.stringify({ texts: ['Come here now.'], source: 'en', target: 'kr', ...(mode ? { mode } : {}) }),
       }),
-      env: { AI: ai.AI },
+      env: { AI: ai.AI, RATE_LIMIT: memoryKv() },
     } as never)
     const body = (await response.json()) as { translations: string[]; quality: { routes: Record<string, number> } }
     return { status: response.status, body, ms: Date.now() - started }
@@ -413,7 +414,7 @@ test('a long paragraph whose primary answers at 1.5x the short-text hedge starts
         calls.push(model)
         await new Promise((resolve) => setTimeout(resolve, 45))
         return { choices: [{ message: { content: '공급자는 물품을 인도한다. 구매자는 대금을 지급한다. 대리인은 기록을 보관한다. 판매자는 청구서를 발행한다.' }, finish_reason: 'stop' }] }
-      } } },
+      } }, RATE_LIMIT: memoryKv() },
     } as never)
     assert.equal(response.status, 200)
     assert.deepEqual(calls, [PRIMARY_MODEL])
@@ -472,7 +473,7 @@ test('the primary is told not to think; the secondary gets no model-specific inp
       headers: { 'content-type': 'application/json', 'cf-connecting-ip': '203.0.113.51' },
       body: JSON.stringify({ texts: ['Come here now.'], source: 'en', target: 'kr' }),
     }),
-    env: { AI },
+    env: { AI, RATE_LIMIT: memoryKv() },
   } as never)
   assert.equal(response.status, 200)
   assert.deepEqual(inputs[PRIMARY_MODEL]!.chat_template_kwargs, { enable_thinking: false })
