@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Korean–English bilingual contract draft in two columns — DualDraft</title>
+  <meta name="description" content="Turn a Korean or English contract into a two-column Word draft: original on the left, translation on the right, paired paragraph by paragraph. Article numbering kept. Free, no account.">
+  <link rel="canonical" href="https://dualdraft.pages.dev/bilingual/korean-english-contract">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20x='6'%20y='6'%20width='88'%20height='88'%20rx='20'%20fill='%23f3f1ea'%20stroke='%2315140f'%20stroke-width='6'/%3E%3Crect%20x='30'%20y='30'%20width='15'%20height='40'%20rx='4'%20fill='none'%20stroke='%2315140f'%20stroke-width='6'/%3E%3Crect%20x='55'%20y='30'%20width='15'%20height='40'%20rx='4'%20fill='%2315140f'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <style>
+*{box-sizing:border-box}
+html{scroll-behavior:auto}
+body{margin:0;background:#f3f1ea;color:#15140f;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+::selection{background:#34506b;color:white}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:#34506b}
+a:focus-visible{outline:2px solid #34506b;outline-offset:5px}
+.wrap{width:min(1280px,calc(100% - 112px));margin:auto}
+nav{height:76px;border-bottom:1px solid #dcd9cf}
+nav .wrap{height:100%;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.brand{font-size:17px;font-weight:650;text-decoration:none;display:flex;align-items:center;gap:10px;min-height:44px}
+.brand svg{width:22px;height:22px}
+.links{display:flex;gap:28px;align-items:center;font-size:14px}
+.links a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+main{flex:1;padding:72px 0 56px}
+h1{font:600 clamp(48px,4.6vw,78px)/1.04 Georgia,serif;letter-spacing:-.035em;margin:0 0 24px;text-wrap:balance}
+.intro{font-size:21px;line-height:1.5;max-width:32ch;margin:0 0 26px;color:#3f3d36}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:20px}
+.button{display:inline-flex;justify-content:center;align-items:center;padding:11px 23px;background:#34506b;color:white;border-radius:5px;font-size:15px;font-weight:550;text-decoration:none;min-height:46px}
+.button:hover{background:#294056;color:white}
+.button:active{background:#23384b}
+.skip{position:absolute;top:-100px;left:24px;padding:12px;background:white;z-index:20}
+.skip:focus{top:12px}
+footer{border-top:1px solid #dcd9cf;padding:23px 0;color:#625f56;font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px}
+footer a{text-decoration:none}
+.page{max-width:760px}
+h1{font-size:clamp(40px,4vw,60px)}
+h2{font:600 26px/1.2 Georgia,serif;margin:44px 0 12px}
+p,li{max-width:66ch}
+.lede{font-size:19px;color:#3f3d36}
+table{border-collapse:collapse;width:100%;margin:12px 0 8px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #dcd9cf}
+thead th{font-weight:600;border-bottom:2px solid #15140f}
+tbody th{font-weight:600;width:24%}
+.table-scroll{overflow-x:auto}
+.note{font-size:14px;color:#625f56}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:#e9e6dc;padding:1px 5px;border-radius:3px}
+ol li{margin:6px 0}
+@media(max-width:980px){
+  .wrap{width:calc(100% - 64px)}
+  main{padding:42px 0 36px}
+  h1{font-size:54px;margin-bottom:18px}
+  .intro{max-width:48ch;font-size:20px}
+}
+@media(max-width:600px){
+  .wrap{width:calc(100% - 40px)}
+  nav{height:65px}
+  .links{gap:18px;font-size:13px}
+  .links .optional{display:none}
+  .brand{font-size:16px}
+  main{padding:32px 0}
+  h1{font-size:46px}
+  .intro{font-size:18px;margin-bottom:22px}
+  footer .wrap{flex-wrap:wrap;gap:10px}
+  footer{padding:20px 0}
+}
+  
+.pair{width:100%;border:1px solid #c9c5b8;border-radius:8px;overflow:hidden;margin:18px 0 6px;background:#fbfaf6}
+.pair .head,.pair .row{display:grid;grid-template-columns:1fr 1fr}
+.pair .head span{padding:9px 14px;font-size:13px;color:#625f56;border-bottom:1px solid #dcd9cf}
+.pair .row div{padding:12px 14px;border-bottom:1px solid #e6e3da;font-size:15px}
+.pair .row div:first-child,.pair .head span:first-child{border-right:1px solid #dcd9cf}
+.pair .row:last-child div{border-bottom:0}
+html[lang=ko] body{word-break:keep-all}
+.more{display:flex;flex-wrap:wrap;gap:10px 24px;padding:0;list-style:none}
+@media(max-width:600px){.pair .head,.pair .row{grid-template-columns:1fr}.pair .row div:first-child,.pair .head span:first-child{border-right:0}}
+  </style>
+</head>
+<body class="dd">
+  <a class="skip" href="#main">Skip to content</a>
+  <nav aria-label="Primary">
+    <div class="wrap">
+      <a class="brand" href="/"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="3" y="3" width="16" height="16" rx="3" fill="none" stroke="currentColor"/><path d="M8 7v8m6-8v8" stroke="currentColor" stroke-width="2"/></svg>DualDraft</a>
+      <div class="links">
+        <a href="/app/">Open the app</a>
+        <a class="optional" href="https://codeberg.org/russkysong/dualdraft">Codeberg</a>
+      </div>
+    </div>
+  </nav>
+  <main id="main" class="wrap page" tabindex="-1">
+    <h1>Korean–English bilingual contract, in two columns</h1>
+    <p class="lede">Drop a Korean or English contract and get a Word draft with the original on the left and the translation on the right, one paragraph per row. Article numbers such as <code>제1조</code> and items such as <code>가.</code> stay in place.</p>
+    <div class="pair" role="img" aria-label="Korean · Original / English · Translation">
+      <div class="head"><span>Korean · Original</span><span>English · Translation</span></div><div class="row"><div>제1조 (목적)<br>이 계약은 갑과 을 사이의 용역 제공 조건을 정함을 목적으로 한다.</div><div>Article 1 (Purpose)<br>The purpose of this Agreement is to set out the terms on which services are provided between Party A and Party B.</div></div><div class="row"><div>가. 을은 부속서 A에 기재된 용역을 제공한다.</div><div>가. Party B shall provide the services described in Annex A.</div></div><div class="row"><div>제2조 (대금) 갑은 매월 말일까지 대금을 지급한다.</div><div>Article 2 (Fees) Party A shall pay the fees by the last day of each month.</div></div>
+    </div>
+    <p class="note">Illustrative wording.</p>
+    <h2>What carries over</h2>
+    <ul><li>Article headings are localised: <code>제12조의3</code> becomes Article 12-3. Item markers such as <code>가.</code>, <code>①</code> and <code>(a)</code> are kept as they are.</li><li>Word (.docx) and Hangul (.hwpx) files are read directly, as are text-based PDFs. Tables come out as real grids on both sides.</li><li>Personal and company names are kept as written by default. An optional last row states which language version prevails.</li><li>Works in either direction: English → Korean as well as Korean → English.</li></ul>
+    <h2>How it works</h2>
+    <ol><li>Open the <a href="/app/">DualDraft app</a> and drop the file.</li><li>Check the detected language pair.</li><li>Choose <strong>Preview sample</strong> to see the first three paragraphs translated.</li><li>Choose <strong>Translate document</strong>, review and edit the rows in your browser, then download the .docx.</li></ol>
+    <h2>Good to know</h2>
+    <p>The translation is a draft for you to review. Scanned PDFs need OCR first. Free online translation runs within a shared daily allowance.</p>
+    <p>No account, no key. Nothing is sent when you drop a file; only the paragraphs being translated are sent when you click. <a href="/what-leaves-your-browser">What leaves your browser</a></p>
+    <p class="actions"><a class="button" href="/app/">Open DualDraft</a></p>
+    <h2>Other language pairs</h2>
+    <ul class="more"><li><a href="/bilingual/korean-russian-contract">Korean–Russian bilingual contract, in two columns</a></li><li><a href="/bilingual/japanese-english-contract">Japanese–English bilingual contract, in two columns</a></li><li><a href="/ko/">한국어 안내</a></li></ul>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a href="https://www.russkysong.com/">russkysong</a>
+      <div><a href="https://blackbar.pages.dev/">Black-Bar</a> &nbsp; · &nbsp; <a href="https://codeberg.org/russkysong/dualdraft">Codeberg</a></div>
+    </div>
+  </footer>
+</body>
+</html>
