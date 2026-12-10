@@ -10,7 +10,7 @@
   import FileLane from './FileLane.svelte'
   import JobDetail from './JobDetail.svelte'
   import ReviewWorkspace from './ReviewWorkspace.svelte'
-  import { cloneBlocks, isBlockEdited } from './review-model'
+  import { applyRowRetranslation, cloneBlocks, isBlockEdited } from './review-model'
   import {
     clearReviewRecovery,
     loadReviewRecovery,
@@ -224,6 +224,36 @@
     reviewBlocks = next
     lastDownloadName = null
     queueRecovery(next)
+  }
+
+  /** Row whose fresh machine draft is being fetched from the review screen. */
+  let retranslatingRow = $state<number | null>(null)
+  let retranslateFailure = $state<{ blockIndex: number; message: string } | null>(null)
+
+  /** Ask the engine for a new draft of one review row (one small request).
+   * The fresh draft replaces the row and becomes its new original; the row
+   * loses its Reviewed tick because its text changed. */
+  async function retranslateRow(blockIndex: number) {
+    const source = blocks[blockIndex]
+    if (!reviewBlocks || !originalReviewBlocks || !source || retranslatingRow !== null) return
+    retranslateFailure = null
+    retranslatingRow = blockIndex
+    try {
+      const [fresh] = await translateBlocks([source], { pair, keepNames, onEngine: noteEngine })
+      if (!fresh || !reviewBlocks || !originalReviewBlocks) return
+      const next = applyRowRetranslation(reviewBlocks, originalReviewBlocks, blockIndex, fresh)
+      originalReviewBlocks = next.original
+      if (reviewedBlocks.has(blockIndex)) {
+        const reviewed = new Set(reviewedBlocks)
+        reviewed.delete(blockIndex)
+        reviewedBlocks = reviewed
+      }
+      updateReviewBlocks(next.draft)
+    } catch (e) {
+      retranslateFailure = { blockIndex, message: `Re-translate failed: ${errMessage(e)}` }
+    } finally {
+      retranslatingRow = null
+    }
   }
 
   function updateReviewedBlocks(next: Set<number>) {
@@ -2080,6 +2110,9 @@
         onOutputBase={(value) => { outputBase = value; queueRecovery() }}
         onNewDocument={resetDoc}
         onDownload={downloadReviewed}
+        onRetranslate={retranslateRow}
+        {retranslatingRow}
+        {retranslateFailure}
       />
     {/if}
 

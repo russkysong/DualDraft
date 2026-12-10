@@ -92,6 +92,25 @@ export function revertBlock(blocks: SourceBlock[], original: SourceBlock[], bloc
   return next
 }
 
+/** Put a fresh machine draft into one row. It replaces both the working draft
+ * and that row's original, so the row reads as an unedited machine draft and
+ * "revert row" returns to the new draft, not the one it replaced. */
+export function applyRowRetranslation(
+  blocks: SourceBlock[],
+  original: SourceBlock[],
+  blockIndex: number,
+  fresh: SourceBlock,
+): { draft: SourceBlock[]; original: SourceBlock[] } {
+  const current = blocks[blockIndex]
+  if (!current || !original[blockIndex]) throw new Error('Missing review block')
+  if (current.kind !== fresh.kind) throw new Error('Re-translated block changed kind')
+  const draft = cloneBlocks(blocks)
+  const nextOriginal = cloneBlocks(original)
+  draft[blockIndex] = cloneBlocks([fresh])[0]
+  nextOriginal[blockIndex] = cloneBlocks([fresh])[0]
+  return { draft, original: nextOriginal }
+}
+
 export function revertTableCell(
   blocks: SourceBlock[],
   original: SourceBlock[],

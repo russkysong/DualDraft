@@ -39,6 +39,12 @@
     onOutputBase: (value: string) => void
     onNewDocument: () => void
     onDownload: () => void
+    /** Re-run the engine for one row; the fresh draft replaces the row. */
+    onRetranslate?: (blockIndex: number) => void
+    /** The row currently being re-translated, if any. */
+    retranslatingRow?: number | null
+    /** Last re-translate error, shown under its row. */
+    retranslateFailure?: { blockIndex: number; message: string } | null
   }
 
   let {
@@ -64,6 +70,9 @@
     onOutputBase,
     onNewDocument,
     onDownload,
+    onRetranslate,
+    retranslatingRow = null,
+    retranslateFailure = null,
   }: Props = $props()
 
   let query = $state('')
@@ -189,6 +198,9 @@
 </script>
 
 {#snippet reviewStatus(blockIndex: number, displayRow: number)}
+  {#if retranslateFailure?.blockIndex === blockIndex}
+    <p class="review-issue" role="alert">Row {displayRow}: {retranslateFailure.message}</p>
+  {/if}
   {#each issuesFor(blockIndex) as issue}
     <p class="review-issue">Row {displayRow}{#if issue.cell}{' · '}Table row {issue.cell.row}, column {issue.cell.column}{/if}: {issue.message}</p>
   {/each}
@@ -331,7 +343,13 @@
                 {#if sourceBlock.kind === 'paragraph' && (sourceBlock.marker || sourceArticle)}<span class="outline-marker" title={sourceArticle ? 'Article heading' : 'Original numbering'}
                   style={sourceArticle && targetHeading ? sourceRunStyle(translatedHighlightRuns(sourceArticle.heading, targetHeading)?.[0] ?? { text: '' }) : undefined}>{targetHeading || sourceBlock.marker}</span>{/if}
               </span>
-              {#if edited}<button class="text-action" onclick={() => revertRow(blockIndex)}>revert row</button>{/if}
+              <span class="row-actions">
+                {#if edited}<button class="text-action" onclick={() => revertRow(blockIndex)}>revert row</button>{/if}
+                {#if onRetranslate}<button class="text-action" aria-label="Re-translate row {displayRow}"
+                  title={edited ? 'Replaces your edits in this row with a new machine draft' : 'Ask the engine for a new draft of this row'}
+                  onclick={() => onRetranslate(blockIndex)}
+                  disabled={building || retranslatingRow !== null}>{retranslatingRow === blockIndex ? 're-translating…' : 're-translate'}</button>{/if}
+              </span>
             </div>
             {#if draftBlock.kind === 'paragraph'}
               <div class="draft-copy" style={paragraphIndentCss(sourceBlock, indentation)}
@@ -426,6 +444,7 @@
   .format-option:first-child { border-radius: var(--r-sm) 0 0 var(--r-sm); }
   .format-option:last-child { border-radius: 0 var(--r-sm) var(--r-sm) 0; border-left: 0; }
   button, input, textarea, select { font: inherit; }
+  .row-actions { display: inline-flex; gap: 0.75rem; }
   button, select, input:not([type='checkbox']) { min-height: var(--control-height); border: 1px solid var(--border-strong); border-radius: var(--r-sm); color: var(--text); background: var(--bg-alt); }
   button { padding: 0.45rem 0.75rem; cursor: pointer; }
   button:hover:not(:disabled) { border-color: var(--ink-accent); }

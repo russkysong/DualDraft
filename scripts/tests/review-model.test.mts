@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import type { SourceBlock } from '../../src/document-extract.ts'
 import {
+  applyRowRetranslation,
   cloneBlocks,
   isBlockEdited,
   replaceParagraphText,
@@ -62,4 +63,20 @@ test('visibleReviewIndices combines query, edited, reviewed, and blank filtering
   assert.deepEqual(visibleReviewIndices({
     source, draft, original, reviewed, query: '', filter: 'issues', issueBlocks: new Set([0]),
   }), [0])
+})
+
+test('applyRowRetranslation replaces the draft and the row original, nothing else', () => {
+  const edited = replaceParagraphText(original, 0, 'Edited article')
+  const fresh: SourceBlock = { kind: 'paragraph', text: 'Article 1 (Purpose)' }
+  const next = applyRowRetranslation(edited, original, 0, fresh)
+  assert.equal(next.draft[0].kind === 'paragraph' ? next.draft[0].text : '', 'Article 1 (Purpose)')
+  assert.equal(isBlockEdited(next.draft[0], next.original[0]), false)
+  assert.deepEqual(next.draft[2], original[2])
+  assert.equal(original[0].kind === 'paragraph' ? original[0].text : '', 'Article 1 Purpose')
+  const freshTable: SourceBlock = { kind: 'table', rows: [['A2', 'B2'], ['C2', 'D2']] }
+  const tableNext = applyRowRetranslation(original, original, 2, freshTable)
+  assert.deepEqual(tableNext.draft[2], freshTable)
+  assert.notEqual(tableNext.draft[2], freshTable)
+  assert.throws(() => applyRowRetranslation(original, original, 0, freshTable), /changed kind/)
+  assert.throws(() => applyRowRetranslation(original, original, 9, fresh), /Missing/)
 })
