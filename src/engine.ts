@@ -26,6 +26,7 @@ import {
   REDACTION_LABELS_ONLY,
 } from './markers'
 import { loadUnlock } from './storage'
+import { findNames, protectNames } from './name-guard'
 import { definedTerms, glossaryFor, learnRenderings, quotesTerm, type GlossaryEntry } from './glossary'
 import { localizeQuotes } from './quotes'
 import { availableEngine } from './app-environment'
@@ -88,6 +89,9 @@ export interface EngineOptions {
    * Workers AI route totals. A DeepL failure is a typed error, never a
    * silent switch to another engine. */
   onEngine?: (engine: EngineId, quality?: EngineQuality) => void
+  /** Keep personal and company names in their original script: found names
+   * are sent as ⟦n⟧ placeholders and restored verbatim (see name-guard.ts). */
+  keepNames?: boolean
 }
 
 /** Where the proxy lives. Same-origin when served over http(s); the hosted
@@ -282,7 +286,7 @@ export function restoreRedactionLabels(translated: string, labels: string[]): st
  */
 export async function translateParagraphs(
   paragraphs: string[],
-  { pair, signal, timeoutMs, onProgress, onItem, onEngine }: EngineOptions,
+  { pair, signal, timeoutMs, onProgress, onItem, onEngine, keepNames }: EngineOptions,
   alreadyDone?: ReadonlyMap<number, string>,
 ): Promise<string[]> {
   const route = mtEngineRoute
@@ -324,6 +328,9 @@ export async function translateParagraphs(
   const markerOf = new Array<string>(paragraphs.length).fill('')
   const bodyOf = new Array<string>(paragraphs.length).fill('')
   const redactionOf = new Array<string[]>(paragraphs.length)
+  // Names are found across the whole input first, so one found in the party
+  // clause is also kept wherever a later row repeats it.
+  const names = keepNames ? findNames(paragraphs, pair.source) : []
   for (let i = 0; i < paragraphs.length; i++) {
     if (alreadyDone?.has(i)) continue
     const trimmed = paragraphs[i].trim()
@@ -342,13 +349,22 @@ export async function translateParagraphs(
     // collapses to placeholders-only (e.g. table cell "[Person 1]") settles
     // without an engine call — same contract as OUTLINE_MARKER_ONLY.
     const { body: subBody, labels } = substituteRedactionLabels(afterMarker)
-    redactionOf[i] = labels
     const bodyNoPh = subBody.replace(REDACTION_PH_RE, '').trim()
     if (!bodyNoPh) {
+      redactionOf[i] = labels
       emitPassthrough(i, trimmed)
       continue
     }
-    bodyOf[i] = subBody
+    // Kept names share the placeholder numbering after the redaction labels,
+    // so restoreRedactionLabels puts both back.
+    const { body: guarded, kept } = protectNames(subBody, names, labels.length)
+    redactionOf[i] = kept.length ? [...labels, ...kept] : labels
+    // A row that is only names and punctuation (a signature line) needs no call.
+    if (kept.length && !/[\p{L}\p{N}]/u.test(guarded.replace(REDACTION_PH_RE, ''))) {
+      emitWork(i, trimmed)
+      continue
+    }
+    bodyOf[i] = guarded
     sendable.push(i)
   }
 

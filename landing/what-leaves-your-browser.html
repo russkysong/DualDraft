@@ -1,0 +1,133 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>What leaves your browser — DualDraft</title>
+  <meta name="description" content="What DualDraft sends over the network when you drop and translate a document, and how to check it yourself in your browser's network tab.">
+  <link rel="canonical" href="https://dualdraft.pages.dev/what-leaves-your-browser">
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns='http://www.w3.org/2000/svg'%20viewBox='0%200%20100%20100'%3E%3Crect%20x='6'%20y='6'%20width='88'%20height='88'%20rx='20'%20fill='%23f3f1ea'%20stroke='%2315140f'%20stroke-width='6'/%3E%3Crect%20x='30'%20y='30'%20width='15'%20height='40'%20rx='4'%20fill='none'%20stroke='%2315140f'%20stroke-width='6'/%3E%3Crect%20x='55'%20y='30'%20width='15'%20height='40'%20rx='4'%20fill='%2315140f'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="/apple-touch-icon.png">
+  <style>
+*{box-sizing:border-box}
+html{scroll-behavior:auto}
+body{margin:0;background:#f3f1ea;color:#15140f;font:16px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;display:flex;flex-direction:column}
+::selection{background:#34506b;color:white}
+a{color:inherit;text-underline-offset:4px}
+a:hover{color:#34506b}
+a:focus-visible{outline:2px solid #34506b;outline-offset:5px}
+.wrap{width:min(1280px,calc(100% - 112px));margin:auto}
+nav{height:76px;border-bottom:1px solid #dcd9cf}
+nav .wrap{height:100%;display:flex;justify-content:space-between;align-items:center;gap:24px}
+.brand{font-size:17px;font-weight:650;text-decoration:none;display:flex;align-items:center;gap:10px;min-height:44px}
+.brand svg{width:22px;height:22px}
+.links{display:flex;gap:28px;align-items:center;font-size:14px}
+.links a{text-decoration:none;min-height:44px;display:inline-flex;align-items:center}
+main{flex:1;padding:72px 0 56px}
+h1{font:600 clamp(48px,4.6vw,78px)/1.04 Georgia,serif;letter-spacing:-.035em;margin:0 0 24px;text-wrap:balance}
+.intro{font-size:21px;line-height:1.5;max-width:32ch;margin:0 0 26px;color:#3f3d36}
+.actions{display:flex;align-items:center;flex-wrap:wrap;gap:20px}
+.button{display:inline-flex;justify-content:center;align-items:center;padding:11px 23px;background:#34506b;color:white;border-radius:5px;font-size:15px;font-weight:550;text-decoration:none;min-height:46px}
+.button:hover{background:#294056;color:white}
+.button:active{background:#23384b}
+.skip{position:absolute;top:-100px;left:24px;padding:12px;background:white;z-index:20}
+.skip:focus{top:12px}
+footer{border-top:1px solid #dcd9cf;padding:23px 0;color:#625f56;font-size:13px}
+footer .wrap{display:flex;justify-content:space-between;gap:20px}
+footer a{text-decoration:none}
+.page{max-width:760px}
+h1{font-size:clamp(40px,4vw,60px)}
+h2{font:600 26px/1.2 Georgia,serif;margin:44px 0 12px}
+p,li{max-width:66ch}
+.lede{font-size:19px;color:#3f3d36}
+table{border-collapse:collapse;width:100%;margin:12px 0 8px;font-size:15px}
+th,td{text-align:left;vertical-align:top;padding:10px 12px;border-bottom:1px solid #dcd9cf}
+thead th{font-weight:600;border-bottom:2px solid #15140f}
+tbody th{font-weight:600;width:24%}
+.table-scroll{overflow-x:auto}
+.note{font-size:14px;color:#625f56}
+code{font:14px ui-monospace,SFMono-Regular,Menlo,monospace;background:#e9e6dc;padding:1px 5px;border-radius:3px}
+ol li{margin:6px 0}
+@media(max-width:980px){
+  .wrap{width:calc(100% - 64px)}
+  main{padding:42px 0 36px}
+  h1{font-size:54px;margin-bottom:18px}
+  .intro{max-width:48ch;font-size:20px}
+}
+@media(max-width:600px){
+  .wrap{width:calc(100% - 40px)}
+  nav{height:65px}
+  .links{gap:18px;font-size:13px}
+  .links .optional{display:none}
+  .brand{font-size:16px}
+  main{padding:32px 0}
+  h1{font-size:46px}
+  .intro{font-size:18px;margin-bottom:22px}
+  footer .wrap{flex-wrap:wrap;gap:10px}
+  footer{padding:20px 0}
+}
+  </style>
+</head>
+<body class="dd">
+  <a class="skip" href="#main">Skip to content</a>
+  <nav aria-label="Primary">
+    <div class="wrap">
+      <a class="brand" href="/"><svg aria-hidden="true" viewBox="0 0 22 22"><rect x="3" y="3" width="16" height="16" rx="3" fill="none" stroke="currentColor"/><path d="M8 7v8m6-8v8" stroke="currentColor" stroke-width="2"/></svg>DualDraft</a>
+      <div class="links">
+        <a href="/#inside-your-ai-agent">AI agent kit</a>
+        <a class="optional" href="https://codeberg.org/russkysong/dualdraft">Codeberg</a>
+      </div>
+    </div>
+  </nav>
+  <main id="main" class="wrap page" tabindex="-1">
+    <h1>What leaves your browser</h1>
+    <p class="lede">DualDraft reads your file inside the browser tab. Nothing is sent when you drop a file. Text leaves only when you click to translate, and only the paragraphs being translated.</p>
+
+    <h2>What DualDraft sends</h2>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col">When</th><th scope="col">What is sent</th><th scope="col">Where</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Page load</th><td>A page-view count (no cookies, no document data)</td><td>Cloudflare Web Analytics</td></tr>
+        <tr><th scope="row">File dropped</th><td>Nothing. The file is read in the tab; the reader code comes from this site.</td><td>—</td></tr>
+        <tr><th scope="row">Download blank template</th><td>Nothing. The two-column file is built in the tab.</td><td>—</td></tr>
+        <tr><th scope="row">Preview sample</th><td>The first three substantial paragraphs</td><td><code>/api/translate</code> on this site, then Cloudflare Workers AI</td></tr>
+        <tr><th scope="row">Translate</th><td>The document's paragraphs, in small batches</td><td><code>/api/translate</code> on this site, then Cloudflare Workers AI</td></tr>
+        <tr><th scope="row">Local engine</th><td>The same requests, to a translation engine on your own computer</td><td><code>127.0.0.1</code> only</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p>There is no account and no session recording. Outline markers such as <code>제1조</code> or <code>§2</code> are kept back and re-attached after translation. With <strong>Keep names as written</strong> on, the personal and company names DualDraft finds are swapped for placeholders such as <code>⟦0⟧</code> before sending, so they are not sent either. DualDraft does not store or log the text it translates. Review edits stay in your tab.</p>
+
+    <h2>Compared with two other bilingual tools</h2>
+    <p>We loaded two other bilingual translation tools on 11 December 2026 in a fresh browser profile and recorded every request. Neither was given an account.</p>
+    <div class="table-scroll">
+    <table>
+      <thead><tr><th scope="col"></th><th scope="col">A Word add-in</th><th scope="col">A web translation service</th><th scope="col">DualDraft</th></tr></thead>
+      <tbody>
+        <tr><th scope="row">Account</th><td>Required (Microsoft and the service's own)</td><td>Required before any file work</td><td>None</td></tr>
+        <tr><th scope="row">On opening</th><td>Looked up our public IP address and sent it to its server; product analytics</td><td>157 requests to 31 hosts in about a minute, including ad and analytics trackers</td><td>One analytics beacon</td></tr>
+        <tr><th scope="row">After choosing a file</th><td>Not tested (needs Word and an account)</td><td>Sign-up screen; a session recording of the page's text was uploaded. The file itself was not sent.</td><td>Nothing sent</td></tr>
+        <tr><th scope="row">During translation</th><td>From its code: paragraphs to its server and on to a translation engine; a per-document record keeps the layout and the first three paragraphs</td><td>From its design: the whole file is uploaded once signed in</td><td>Only the paragraphs being translated, on click</td></tr>
+      </tbody>
+    </table>
+    </div>
+    <p class="note">“Not tested” and “from its code” rows were not observed live. Services change; this is what we saw on that date.</p>
+
+    <h2>Check it yourself</h2>
+    <ol>
+      <li>Open the <a href="/app/">DualDraft app</a>.</li>
+      <li>Open your browser's developer tools (<kbd>F12</kbd>, or <kbd>⌥⌘I</kbd> on a Mac) and choose the <strong>Network</strong> tab. Tick <strong>Preserve log</strong>.</li>
+      <li>Drop a document. You will see only files from this site (the code that reads DOCX or PDF). No request carries your text.</li>
+      <li>Click <strong>Preview sample</strong>. One request to <code>/api/translate</code> appears. Open it and look at <strong>Payload</strong>: it holds only the paragraphs shown in the preview.</li>
+    </ol>
+    <p class="actions"><a class="button" href="/app/">Open DualDraft</a></p>
+  </main>
+  <footer>
+    <div class="wrap">
+      <a href="https://www.russkysong.com/">russkysong</a>
+      <div><a href="https://blackbar.pages.dev/">Black-Bar</a> &nbsp; · &nbsp; <a href="https://codeberg.org/russkysong/dualdraft">Codeberg</a></div>
+    </div>
+  </footer>
+</body>
+</html>

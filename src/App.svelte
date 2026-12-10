@@ -44,6 +44,8 @@
     saveMtEngineChoice,
     loadMtModeChoice,
     saveMtModeChoice,
+    loadKeepNames,
+    saveKeepNames,
     type MtEngineChoice,
     type MtModeChoice,
     type SourceChoice,
@@ -51,6 +53,7 @@
   import { setSizeEntitlement, sizeEntitlementFor, maxImportBytes, maxPdfPages } from './size-tiers'
   import { allowsLocalEngine, availableEngine } from './app-environment'
   import type { IndentationMode } from './indentation'
+  import { withGoverningClause, type GoverningChoice } from './governing-clause'
 
   migrateLegacyStorage()
   // Owner unlock: visiting /app/#unlock=<token> once routes this browser's
@@ -91,6 +94,11 @@
   let outputBase = $state('')
   let outputFormat = $state<OutputFormat>('docx')
   let indentation = $state<IndentationMode>('original')
+  let keepNames = $state(loadKeepNames())
+  // Per session, not saved: a clause should never appear in a later document unasked.
+  let governing = $state<GoverningChoice>('off')
+  /** Relative on the hosted site; absolute from the downloaded single file. */
+  const NETWORK_PAGE = `${typeof location !== 'undefined' && location.protocol === 'file:' ? 'https://dualdraft.pages.dev' : ''}/what-leaves-your-browser`
   let detected = $state<Lang | null>(null)
   let blocks = $state<SourceBlock[]>([])
   let dragging = $state(false)
@@ -566,6 +574,7 @@
     translations?: SourceBlock[],
     format: OutputFormat = outputFormat,
   ): Promise<Blob> {
+    ;({ blocks: sourceBlocks, translations } = withGoverningClause(sourceBlocks, sourcePair, translations, governing))
     if (format === 'html') {
       const { buildBilingualHtml } = await import('./bilingual-html')
       return new Blob([buildBilingualHtml(sourceBlocks, sourcePair, translations, indentation)], { type: 'text/html' })
@@ -827,6 +836,7 @@
     try {
       const translatedBlocks = await translateBlocks(blocks, {
         pair,
+        keepNames,
         signal: aborter.signal,
         onEngine: noteEngine,
         onProgress: (done, total) => {
@@ -984,6 +994,7 @@
     try {
       const translations = await translateParagraphs(sample, {
         pair,
+        keepNames,
         signal: aborter.signal,
         onEngine: noteEngine,
         onProgress: (done, total) => {
@@ -1212,6 +1223,7 @@
         blocks,
         {
           pair,
+          keepNames,
           signal: ab.signal,
           onEngine: (engine, quality) => ctrl.noteEngine(engine, quality),
           onProgress: (done, t) => ctrl.noteProgress(done, t),
@@ -1401,6 +1413,7 @@
     try {
       const translations = await translateParagraphs(sample, {
         pair: j.pair,
+        keepNames,
         signal: ab.signal,
         onEngine: (engine, quality) => ctrl.noteEngine(engine, quality),
         onProgress: (done, total) => ctrl.noteProgress(Math.min(done, total), total),
@@ -1527,6 +1540,20 @@
           <option value="none">No indentation</option>
         </select>
       </label>
+      <label class="names-setting">
+        <input type="checkbox" checked={keepNames} disabled={configurationLocked} onchange={(e) => { keepNames = e.currentTarget.checked; saveKeepNames(keepNames); clearPreview() }} />
+        <span>Keep names as written</span>
+      </label>
+      <p>Personal and company names stay in their original script instead of being transliterated. They are not sent for translation.</p>
+      <label class="indentation-setting"><span>Governing-language clause</span>
+        <select bind:value={governing} disabled={jobPhase === 'building'}>
+          <option value="off">None</option>
+          <option value="source">{MULTI_FILE || !fileName ? 'Original-language' : LANGS[effectiveSource].label} version prevails</option>
+          <option value="target">{MULTI_FILE || !fileName ? 'Translation-language' : LANGS[effectiveTarget].label} version prevails</option>
+          <option value="equal">Both versions equal</option>
+        </select>
+      </label>
+      {#if governing !== 'off'}<p>Adds a final row stating, in both languages, which version prevails if they differ.</p>{/if}
       {#if configurationLocked}<p>Translation settings are fixed for this document while work is in progress or a draft is ready for review. Change the file to start again.</p>{/if}
       {#if !MULTI_FILE && fileName && blocks.length > 0 && !reviewBlocks && !paused}
         <div class="template-option">
@@ -1697,6 +1724,7 @@
             <p class="drop-sub">
               <span class="drop-browse">Click to browse</span> or drag files here
             </p>
+            <p class="drop-network">Nothing is sent until you preview or translate. <a href={NETWORK_PAGE} target="_blank" rel="noopener" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>What leaves your browser</a></p>
           </div>
           <input
             bind:this={fileInput}
@@ -1796,6 +1824,7 @@
             <span class="drop-browse">Click to browse</span> or drag a file here
           </p>
           <p class="drop-limits">{uploadLimits}</p>
+          <p class="drop-network">Nothing is sent until you preview or translate. <a href={NETWORK_PAGE} target="_blank" rel="noopener" onclick={(e) => e.stopPropagation()} onkeydown={(e) => e.stopPropagation()}>What leaves your browser</a></p>
         </div>
         <input
           bind:this={fileInput}
@@ -2188,6 +2217,9 @@
   .translation-settings summary span { color: var(--text-muted); font-weight: 400; }
   .settings-body { padding: var(--sp-2) 0 var(--sp-4); }
   .indentation-setting { display: flex; flex-direction: column; align-items: flex-start; gap: 0.3rem; margin-top: var(--sp-3); font-size: var(--fs-sm); color: var(--text-muted); }
+  .names-setting { display: flex; align-items: center; gap: 0.5rem; margin-top: var(--sp-3); font-size: var(--fs-sm); }
+  .drop-network { margin: 0.4rem 0 0; font-size: var(--fs-sm); color: var(--text-muted); }
+  .drop-network a { color: inherit; text-underline-offset: 3px; }
   .indentation-setting select { min-height: var(--control-height); padding: 0.45rem 0.5rem; }
   .settings-body p, .pdf-guidance { margin: var(--sp-2) 0 0; max-width: 70ch; color: var(--text-muted); font-size: var(--fs-sm); }
   .template-option { margin-top: var(--sp-4); }

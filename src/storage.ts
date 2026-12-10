@@ -16,6 +16,24 @@ const UNLOCK_KEY = 'dualdraft.unlock'
 const MT_ENGINE_KEY = 'dualdraft.mtEngine'
 /** Fast (raw MT) vs Quality (full fidelity rule pack). Default Quality. */
 const MT_MODE_KEY = 'dualdraft.mtMode'
+/** Keep personal and company names in their original script. Default on. */
+const KEEP_NAMES_KEY = 'dualdraft.keepNames'
+
+export function loadKeepNames(): boolean {
+  try {
+    return localStorage.getItem(KEEP_NAMES_KEY) !== 'off'
+  } catch {
+    return true
+  }
+}
+
+export function saveKeepNames(v: boolean): void {
+  try {
+    localStorage.setItem(KEEP_NAMES_KEY, v ? 'on' : 'off')
+  } catch {
+    /* ignore */
+  }
+}
 
 export type MtEngineChoice = 'hosted' | 'local'
 export type MtModeChoice = 'fast' | 'quality'

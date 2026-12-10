@@ -86,7 +86,7 @@ test('multi-file re-download retains marker and redaction passthroughs from the 
     collectBlockTranslatables, countCompletedTranslationWork, countTranslationWork, translateBlocks, applyBlockTranslations,
     countTranslatables: (value: typeof blocks) => collectBlockTranslatables(value).length,
     buildOutputBlob: async (_source: unknown, _pair: unknown, draft: typeof blocks) => collectBlockTranslatables(draft),
-    outputFileName: () => 'sample.en-kr.docx', translationOutputKind: () => 'translation', outputFormat: 'docx', mtModeChoice: 'quality',
+    outputFileName: () => 'sample.en-kr.docx', translationOutputKind: () => 'translation', outputFormat: 'docx', mtModeChoice: 'quality', keepNames: true,
     download: (value: string[]) => downloads.push(value),
   })
   await state.translateJob('passthrough')
